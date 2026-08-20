@@ -4,7 +4,7 @@ Currnet Status:
 
 # 🌐 Links:
 - The game is live at [numble.one](https://numble.one "Numble.one")
-- The game's Status Page: [numble-one.betteruptime.com](https://numble-one.betteruptime.com/ "Status Page")
+- The game's Status Page: [status.numble.one](status.numble.one "Status Page")
 
 ---
 
