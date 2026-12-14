@@ -22,7 +22,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ['SECRET_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = bool(os.environ.get("DEBUG", default=0))
+# Note: bool("0") / bool("False") is True, so parse the env var explicitly.
+DEBUG = os.environ.get("DEBUG", "").strip().lower() in ("1", "true", "yes", "on")
 
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS").split(" ")
 CSRF_TRUSTED_ORIGINS = os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS").split(" ")
@@ -126,6 +127,10 @@ DATABASES = {
 
 # Configure the pooled connection timeout (e.g., 600 seconds for pooling)
 DATABASES['default']['CONN_MAX_AGE'] = 600
+
+# Neon's pooled endpoint is PgBouncer in transaction mode, which doesn't support
+# server-side cursors (only used by QuerySet.iterator(); no-op for current code).
+DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 
 # Set up the unpooled database connection (optional)
 unpooled_db_url = os.getenv('DATABASE_URL_UNPOOLED')
