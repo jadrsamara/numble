@@ -7,6 +7,8 @@ import time
 import json
 import logging
 
+from custom_log_handler import redact_url, redact_fields, redact_cookies, is_sensitive_header, hash_identifier
+
 request_logger = logging.getLogger("django")
 
 class RequestLogMiddleware:
@@ -27,12 +29,14 @@ class RequestLogMiddleware:
             response.status_code = 500
             response.reason_phrase = 'Internal Server Error'
 
+        full_path = redact_url(request.get_full_path())
+
         parsed_request = {
             "method": request.method,
-            "body": request.POST.dict(),
-            "url": request.build_absolute_uri(),
-            "path": request.get_full_path(),
-            "cookies": request.COOKIES,
+            "body": redact_fields(request.POST.dict()),
+            "url": redact_url(request.build_absolute_uri()),
+            "path": full_path,
+            "cookies": redact_cookies(request.COOKIES),
             "content_type": request.content_type,
             "user": str(request.user),
         }
@@ -42,14 +46,18 @@ class RequestLogMiddleware:
             "server_hostname": socket.gethostname(),
             "response.status_code": response.status_code,
             "response.reason_phrase": response.reason_phrase,
-            "session.id": request.COOKIES.get("sessionid", '-'),
+            # hashed: still lets you group a visitor's requests without leaking the session cookie
+            "session.id": hash_identifier(request.COOKIES.get("sessionid", '-')),
             "url_scheme": request.META.get("wsgi.url_scheme", ''),
-            "request": f"'{request.method} {request.get_full_path()}' {response.status_code} {response.reason_phrase}",
+            "request": f"'{request.method} {full_path}' {response.status_code} {response.reason_phrase}",
         }
 
         for http_header in request.META.keys():
             if http_header.lower().startswith('http'):
-                parsed_request[http_header] = request.META.get(http_header)
+                if is_sensitive_header(http_header):
+                    parsed_request[http_header] = '[REDACTED]'
+                else:
+                    parsed_request[http_header] = redact_url(request.META.get(http_header))
 
         parsed_request['client.ip'] = request.META.get('HTTP_X_FORWARDED_FOR', '-, -').split(', ')[0]
         log_data['logger.client.ip'] = request.META.get('HTTP_X_FORWARDED_FOR', '-, -').split(', ')[0]
@@ -57,7 +65,7 @@ class RequestLogMiddleware:
         # Only logging "*/api/*" patterns
         if "/api/" in str(request.get_full_path()):
             req_body = json.loads(request.body.decode("utf-8")) if request.body else {}
-            parsed_request["request_body"] = req_body
+            parsed_request["request_body"] = redact_fields(req_body)
 
         # add runtime to our log_data
         try:

@@ -6,11 +6,11 @@ from django.views.decorators.http import require_http_methods
 from django.contrib.auth import authenticate, login, logout
 from django.utils import timezone
 from django.db.models import F
+from django.utils.http import url_has_allowed_host_and_scheme
 
 import os
-import random as random
+import random as _random
 import datetime
-import random as random_with_seed
 import logging
 import re
 import requests
@@ -19,7 +19,24 @@ import newrelic.agent
 
 from secrets import token_urlsafe
 
+from custom_log_handler import redact_url
+
 from .models import Game, Leaderboard, Streak, ResetPassword
+
+
+# OS-backed randomness for game numbers, so answers can't be predicted from previous games.
+random = _random.SystemRandom()
+
+
+def safe_redirect_target(request, target, default):
+    """Only allow redirects to paths on this site (prevents open redirects via ?next= / Referer)."""
+    if target and url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return target
+    return default
 
 
 base_template = "play/index.html"
@@ -64,10 +81,7 @@ def health_view(request):
 @newrelic.agent.function_trace()
 def switch_theme_view(request):
 
-    page = reverse(base_reverse)
-    referer = request.META.get('HTTP_REFERER')
-    if referer:
-        page = referer.replace(request.META.get('HTTP_ORIGIN'), '')
+    page = safe_redirect_target(request, request.META.get('HTTP_REFERER'), reverse(base_reverse))
 
     # if 'dark_mode' not in request.session:
     #     request.session['dark_mode'] = 'dark'
@@ -236,7 +250,7 @@ def signup_done_view(request):
 
 @newrelic.agent.function_trace()
 def login_view(request):
-    next_page = request.GET.get('next') if request.GET.get('next') is not None else reverse(base_reverse)
+    next_page = safe_redirect_target(request, request.GET.get('next'), reverse(base_reverse))
 
     if request.user.is_authenticated:
         return HttpResponseRedirect(next_page)
@@ -251,7 +265,7 @@ def login_view(request):
 @require_http_methods(["POST"])
 @newrelic.agent.function_trace()
 def login_done_view(request):
-    next_page = request.GET.get('next') if request.GET.get('next') is not None else reverse(base_reverse)
+    next_page = safe_redirect_target(request, request.GET.get('next'), reverse(base_reverse))
     
     username = request.POST["username"]
     password = request.POST["password"]
@@ -302,7 +316,9 @@ def play_view(request):
 
 @newrelic.agent.function_trace()
 def generate_numbers_by_seed(seed, number_of_digits):
-    random_with_seed.seed(seed)
+    # Dedicated seeded generator: produces the exact same daily number as before,
+    # without resetting the shared module-level random state used elsewhere.
+    random_with_seed = _random.Random(seed)
     numbers = list(range(10))
     random_with_seed.shuffle(numbers)
     return numbers[:number_of_digits]
@@ -333,8 +349,6 @@ def get_2d_game_number2(number):
     number_pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
     pivot_point_values = list(range(4))
     pivot_point = random.sample(pivot_point_values, 1)[0]
-    print(number)
-    print(pivot_point)
     pivoted_num = int(number[pivot_point])
     number_pool.remove(pivoted_num)
     number2 = random.sample(number_pool, 3)
@@ -383,7 +397,6 @@ def game_view(request, game_mode):
     if game_mode == '2d' and game == None:
 
         number1 = get_a_new_game_number(game_mode, request)
-        print(number1)
         number2, pivot = get_2d_game_number2(number1)
 
         if game_mode == '2d':
@@ -1036,7 +1049,7 @@ def send_reset_password_email(email, username, token, request):
             "user": str(username),
             "email": email,
             "response": response.json(),
-            "payload": json.dumps(payload)
+            "payload": redact_url(json.dumps(payload))
         })
         request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
         return True
@@ -1045,9 +1058,9 @@ def send_reset_password_email(email, username, token, request):
             "user": str(username),
             "email": email,
             "response": response.json(),
-            "payload": json.dumps(payload)
+            "payload": redact_url(json.dumps(payload))
         })
-        request_logger.warn(logger_message, extra={'request': request, "logger_message": logger_message})
+        request_logger.warning(logger_message, extra={'request': request, "logger_message": logger_message})
         return False
     
 
@@ -1095,12 +1108,15 @@ def password_reset_done_view(request):
     
     if token:
         valid_token = ResetPassword.objects.filter(token=token).first()
-    else: 
+    else:
         return HttpResponseForbidden()
-    
+
+    if valid_token == None:
+        return HttpResponseForbidden()
+
     if valid_token.expire_date < timezone.now():
         return HttpResponseForbidden()
-    
+
     template_name = 'play/password-reset/password-reset-submitted.html'
 
     error = False
@@ -1126,6 +1142,10 @@ def password_reset_done_view(request):
     else:
         valid_token.user.set_password(password)
         valid_token.user.save()
+
+        # one-time use: expire the reset link as soon as it has been used
+        valid_token.expire_date = timezone.now()
+        valid_token.save()
 
         login(request, valid_token.user)
         return HttpResponseRedirect(reverse(base_reverse))

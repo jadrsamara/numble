@@ -1,5 +1,7 @@
 import os
+import re
 import logging
+import hashlib
 import requests
 import json
 import gzip
@@ -9,6 +11,54 @@ from io import BytesIO
 # Configuration for New Relic
 NEW_RELIC_API_KEY = os.environ['NEW_RELIC_API_KEY']
 NEW_RELIC_LOG_API_URL = os.environ['NEW_RELIC_LOG_API_URL']
+
+
+# --- Redaction helpers: never ship secrets (passwords, tokens, cookies) to the log backend ---
+
+REDACTED = '[REDACTED]'
+
+SENSITIVE_FIELDS = {
+    'password', 'password1', 'password2', 'old_password', 'new_password1', 'new_password2',
+    'csrfmiddlewaretoken', 'token',
+}
+
+SENSITIVE_COOKIES = {'sessionid', 'csrftoken'}
+
+SENSITIVE_HEADERS = {'HTTP_COOKIE', 'HTTP_AUTHORIZATION', 'HTTP_X_CSRFTOKEN', 'HTTP_X_API_KEY'}
+
+_TOKEN_QUERY_RE = re.compile(r'([?&]token=)[^&#\s\'"]*', re.IGNORECASE)
+
+
+def redact_url(url):
+    """Mask the value of any `token` query parameter in a URL / path."""
+    if not isinstance(url, str):
+        return url
+    return _TOKEN_QUERY_RE.sub(r'\1' + REDACTED, url)
+
+
+def redact_fields(data):
+    """Return a copy of a dict with sensitive form fields masked."""
+    if not isinstance(data, dict):
+        return data
+    return {k: (REDACTED if k.lower() in SENSITIVE_FIELDS else v) for k, v in data.items()}
+
+
+def redact_cookies(cookies):
+    """Return a copy of a cookie dict with session / csrf cookie values masked."""
+    if not isinstance(cookies, dict):
+        return cookies
+    return {k: (REDACTED if k.lower() in SENSITIVE_COOKIES else v) for k, v in cookies.items()}
+
+
+def is_sensitive_header(meta_key):
+    return meta_key.upper() in SENSITIVE_HEADERS
+
+
+def hash_identifier(value):
+    """Short, non-reversible fingerprint so log lines can still be correlated."""
+    if not value or value == '-':
+        return '-'
+    return hashlib.sha256(value.encode('utf-8')).hexdigest()[:12]
 
 
 class NewRelicLogHandler(logging.Handler):
@@ -25,7 +75,7 @@ class NewRelicLogHandler(logging.Handler):
         is_request_log = getattr(record, 'request_log', {})
         logger_message = getattr(record, 'logger_message', {})
 
-        log_entry = self.format(record)
+        log_entry = redact_url(self.format(record))
 
         is_wsgi_request = False
         if str(type(request)).__contains__('wsgi'):
@@ -34,17 +84,18 @@ class NewRelicLogHandler(logging.Handler):
         logger_request = None
 
         if is_request_log != True and request != {} and is_wsgi_request:
+            full_path = redact_url(request.get_full_path())
             parsed_request = {
                 "method": request.method,
-                "body": request.POST.dict(),
-                "url": request.build_absolute_uri(),
-                "path": request.get_full_path(),
-                "request": f"'{request.method} {request.get_full_path()}'",
-                "cookies": request.COOKIES,
+                "body": redact_fields(request.POST.dict()),
+                "url": redact_url(request.build_absolute_uri()),
+                "path": full_path,
+                "request": f"'{request.method} {full_path}'",
+                "cookies": redact_cookies(request.COOKIES),
                 "content_type": request.content_type,
                 "user": str(request.user),
             }
-            logger_request = f"'{request.method} {request.get_full_path()}'"
+            logger_request = f"'{request.method} {full_path}'"
 
         log_data = [{
             "application": os.environ["NEW_RELIC_APP_NAME"],
