@@ -99,7 +99,7 @@ class NewRelicLogHandler(logging.Handler):
 
         log_data = [{
             "application": os.environ["NEW_RELIC_APP_NAME"],
-            "debug_mode": bool(os.environ.get("DEBUG", default=0)),
+            "debug_mode": os.environ.get("DEBUG", "").strip().lower() in ("1", "true", "yes", "on"),
             "level": record.levelname.lower(),
             "timestamp": record.created,
             "asctime": record.asctime,
