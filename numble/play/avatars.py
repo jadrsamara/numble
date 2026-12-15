@@ -130,6 +130,14 @@ def swatch(value):
     return value
 
 
+def shown(badge, earned):
+    """Event items stay hidden unless earned or their event is running now."""
+    if not badge or not badge[0].startswith("ev_") or badge in earned:
+        return True
+    from .events import current
+    return any("ev_" + e["key"] == badge[0] for e in current())
+
+
 def choices(earned, current, tab):
     """The editor's tabs, and every option of the open one drawn as it would look on you."""
     def option(slot, key, label, value, badge):
@@ -146,7 +154,7 @@ def choices(earned, current, tab):
         custom = bool(HEX.fullmatch(chosen or ""))
         return {"slot": slot, "label": slot.replace("_", " ").capitalize(), "color": slot in COLOR_SLOTS,
                 "custom": chosen if custom else "#888888", "custom_selected": custom,
-                "options": [option(slot, key, *o) for key, o in PARTS[slot].items()]}
+                "options": [option(slot, key, *o) for key, o in PARTS[slot].items() if shown(o[2], earned)]}
 
     tab = tab if tab in {key for key, _, _ in GROUPS} else GROUPS[0][0]
     open_slots = next(slots for key, _, slots in GROUPS if key == tab)

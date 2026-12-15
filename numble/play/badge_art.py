@@ -86,7 +86,22 @@ def _gradient(gid, stops, vertical=True):
             + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops) + "</linearGradient>")
 
 
+def event_svg(code, tier, size, locked):
+    """An event badge: a rosette in the event's colour with its emoji and year."""
+    from .events import EVENTS
+    _, emoji, color, *_ = EVENTS[code[3:]]
+    year = "" if tier == "any" else (f'<text x="32" y="60" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif" '
+                                     f'fill="#fff" stroke="{color}" stroke-width="3" paint-order="stroke">{tier}</text>')
+    return mark_safe(f'<svg class="nb nb-event{" nb-locked" if locked else ""}" width="{int(size)}" height="{int(size)}" viewBox="0 0 64 64" aria-hidden="true">'
+                     f'<path d="M21 42 15 62l7-3.5 4 5.5 6-18zM43 42l6 20-7-3.5-4 5.5-6-18z" fill="{color}"/>'
+                     f'<polygon points="{_rim(20, 29, 25.5)}" fill="{color}" stroke="#fff" stroke-opacity=".6"/>'
+                     '<circle cx="32" cy="30" r="21" fill="#fff" stroke="#000" stroke-opacity=".12" stroke-width="2"/>'
+                     f'<text x="32" y="38" font-size="22" text-anchor="middle">{emoji}</text>{year}</svg>')
+
+
 def svg(code, tier, size=56, locked=False):
+    if code.startswith("ev_"):
+        return event_svg(code, tier, size, locked)
     n = next(_ids)
     a, b = f"nb{n}a", f"nb{n}b"
     icon = ICONS[code]

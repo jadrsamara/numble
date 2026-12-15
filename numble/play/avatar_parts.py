@@ -557,6 +557,75 @@ PARTS = {
     },
 }
 
+def ev(key):
+    return ("ev_" + key, "any")  # unlocked by that event's badge, from any year
+
+
+# Event items: only earned by finishing a seasonal or holiday challenge while it runs (see events.py)
+PARTS["hat"].update({
+    "ev_beanie": ("Knitted beanie", '<path d="M18 21Q18 6 32 6Q46 6 46 21Z" fill="#d94b4b"/><path d="M19.5 12H44.5M18.5 16.5H45.5" stroke="#fff" stroke-width="1.6" stroke-dasharray="2 1.6"/>'
+                  '<rect x="16.5" y="18" width="31" height="5.5" rx="2.7" fill="#f4f4f4"/><path d="M19 19V22.5M22 19V22.5M25 19V22.5M28 19V22.5M31 19V22.5M34 19V22.5M37 19V22.5M40 19V22.5M43 19V22.5" stroke="#d0d7de" stroke-width=".8"/>'
+                  '<circle cx="32" cy="4.5" r="3.6" fill="#f4f4f4"/><circle cx="31" cy="3.6" r="1.2" fill="#fff"/>', ev("winter")),
+    "ev_blossom": ("Blossom crown", '<path d="M19 20Q32 12 45 20" fill="none" stroke="#5a8f3a" stroke-width="1.4"/>' + "".join(
+        flower(x, y, r, c, "#fff3b0") for x, y, r, c in [(19.5, 19.5, 1.7, "#ffc4dd"), (24.5, 16, 2, "#ff9cc6"), (32, 14.5, 2.4, "#ffc4dd"),
+                                                          (39.5, 16, 2, "#ff9cc6"), (44.5, 19.5, 1.7, "#ffc4dd")]), ev("spring")),
+    "ev_sunhat": ("Straw sun hat", '<path d="M8 19Q32 28 56 19Q50 15 44 15H20Q14 15 8 19Z" fill="#e9c46a"/><path d="M20 16Q20 5 32 5Q44 5 44 16Z" fill="#f2d48a"/>'
+                  '<path d="M20 13.5Q32 16.5 44 13.5L44 16Q32 19 20 16Z" fill="#e76f51"/><path d="M12 19.5Q32 26 52 19.5" fill="none" stroke="#c9a14a" stroke-width=".6" stroke-dasharray="1.5 1"/>', ev("summer")),
+    "ev_party": ("Gold party hat", '<path d="M24 15L33 -3L40 15Z" fill="#f5c542"/><path d="M27.5 8L36.5 8.5M25.8 12L38.5 12.5" stroke="#1d1d2b" stroke-width="1.4"/>'
+                 '<path d="M30 3L35 3.5" stroke="#1d1d2b" stroke-width="1"/>' + star(33, -3, 3.2, "#fff3b0"), ev("newyear")),
+    "ev_jester": ("Jester hat", '<path d="M18 20Q17 8 26 9Q20 3 11 7Q14 12 18 20Z" fill="#6c3fc4"/><path d="M46 20Q47 8 38 9Q44 3 53 7Q50 12 46 20Z" fill="#2f80c4"/>'
+                  '<path d="M18 20Q20 6 32 2Q44 6 46 20Z" fill="#e8a020"/><path d="M32 2V20" stroke="#000" stroke-opacity=".15"/>'
+                  '<rect x="17" y="18" width="30" height="4" rx="2" fill="#2d2d3a"/><g fill="#f5c542"><circle cx="11" cy="7" r="2"/><circle cx="53" cy="7" r="2"/><circle cx="32" cy="2" r="2"/></g>', ev("fools")),
+    "ev_witch": ("Witch hat", '<path d="M21 17L30 1Q33 -1 36 3L41 9L37 8L43 17Z" fill="#3b2357"/><path d="M22.5 14.5H42" stroke="#ff7518" stroke-width="2.2"/>'
+                 '<rect x="29.5" y="12.5" width="4" height="4" fill="none" stroke="#f5c542" stroke-width=".9"/><ellipse cx="32" cy="18" rx="17" ry="3" fill="#2a1840"/>', ev("halloween")),
+    "ev_santa": ("Santa hat", '<path d="M18 20Q20 4 34 4Q46 5 50 16L46 17Q42 10 40 10Q44 15 46 20Z" fill="#d62839"/>'
+                 '<rect x="16.5" y="17.5" width="31" height="5.5" rx="2.7" fill="#fff"/><circle cx="49" cy="17" r="3.2" fill="#fff"/>'
+                 '<path d="M22 9Q28 5 34 6" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="1.4" stroke-linecap="round"/>', ev("christmas")),
+    "ev_cake": ("Birthday-cake hat", '<rect x="22" y="9" width="20" height="10" rx="2" fill="#f7d9a8"/><path d="M22 12Q24.5 15 27 12T32 12T37 12T42 12V9H22Z" fill="#ff8fc8"/>'
+                '<rect x="21" y="18" width="22" height="3" rx="1.2" fill="#fff"/><rect x="31" y="2.5" width="2" height="6.5" fill="#55acee"/>'
+                '<path d="M32 -1.5Q34.2 1.2 32 2.8Q29.8 1.2 32 -1.5Z" fill="#ffb01f"/><g fill="#e74c3c"><circle cx="25.5" cy="15.5" r=".8"/><circle cx="38.5" cy="15.5" r=".8"/></g>', ev("birthday")),
+})
+PARTS["neck"].update({
+    "ev_scarf": ("Plaid scarf", '<path d="M24 44Q32 50 40 44L41 48.5Q32 54 23 48.5Z" fill="#b5461f"/><rect x="34.5" y="49" width="4.5" height="11" rx="1" fill="#b5461f"/>'
+                 '<path d="M24.5 46.2Q32 51.5 40.5 46.2M35.5 49V60M37.8 49V60M34.5 53H39M34.5 56.5H39" stroke="#f2b544" stroke-width=".6" fill="none"/>'
+                 '<path d="M35 60V62M36.5 60V62M38 60V62" stroke="#b5461f" stroke-width=".7"/>', ev("autumn")),
+    "ev_knot": ("Lucky red knot", line("M27 44.5Q32 49 37 44.5", "#c0392b", .9) + '<g transform="translate(32 52) rotate(45)" fill="none" stroke="#d62839" stroke-width="1.3">'
+                '<rect x="-3" y="-3" width="6" height="6" rx="1"/><path d="M-3 0H3M0-3V3"/></g><path d="M31 56L29.5 61M33 56L34.5 61" stroke="#d62839" stroke-width="1"/>'
+                '<circle cx="32" cy="52" r="1" fill="#f5c542"/>', ev("lunar")),
+    "ev_star": ("Gold star pin", line("M27 44.5Q32 49.5 37 44.5", "#f1c40f", .8) + star(32, 51.5, 4, "#f5c542") + star(32, 51.5, 1.8, "#fff3b0"), ev("eidfitr")),
+    "ev_pi": ("Pi pin", line("M27 44.5Q32 49.5 37 44.5", "#cfd8dc", .8) + '<circle cx="32" cy="52" r="3.8" fill="#6b4fd8" stroke="#fff" stroke-width=".6"/>'
+              '<text x="32" y="54.3" font-size="6.2" font-weight="bold" text-anchor="middle" font-family="serif" fill="#fff">π</text>', ev("pi")),
+    "ev_coin": ("Gold coin", line("M27 44.5Q32 49.5 37 44.5", "#f1c40f", .8) + '<circle cx="32" cy="52.5" r="4.2" fill="#f5c542" stroke="#b8860b" stroke-width=".7"/>'
+                '<circle cx="32" cy="52.5" r="3" fill="none" stroke="#b8860b" stroke-width=".4"/><path d="M30.6 50.7Q32 49.8 33.4 50.7" stroke="#fff8d0" stroke-width=".6" fill="none"/>', ev("hanukkah")),
+})
+PARTS["pet"].update({
+    "ev_balloon": ("Heart balloon", pet(
+        '<path d="M2 6Q0 12 3 17" fill="none" stroke="#888" stroke-width=".5"/>' + heart(2, -2, 2.2, "#e63970")
+        + '<path d="M-2.5-5.5Q-1.5-7 0-6.5" stroke="#fff" stroke-opacity=".7" stroke-width=".7" fill="none" stroke-linecap="round"/><path d="M1.2 4.4L2.8 4.4L2 5.6Z" fill="#c0244f"/>'), ev("valentine")),
+    "ev_egg": ("Painted egg", pet('<ellipse cy="1" rx="5.5" ry="7" fill="#b9a8e8"/><path d="M-5.3-1Q-2.6-3 0-1T5.3-1M-5.3 3.5Q-2.6 1.5 0 3.5T5.3 3.5" stroke="#fff" stroke-width="1.2" fill="none"/>'
+                                 '<g fill="#ffd166"><circle cx="-2.5" cy="-4" r=".9"/><circle cx="2.5" cy="-4" r=".9"/><circle cy="6.2" r=".9"/></g>'
+                                 '<ellipse cx="-2" cy="-3" rx="1" ry="1.8" fill="#fff" fill-opacity=".4"/>'), ev("easter")),
+    "ev_lamb": ("Little lamb", pet('<g fill="#f7f4ec" stroke="#ddd6c6" stroke-width=".4">' + "".join(f'<circle cx="{x}" cy="{y}" r="2.6"/>' for x, y in
+                                  [(-4, -3), (0, -4.5), (4, -3), (-5, 1), (5, 1), (-3, 4), (3, 4), (0, 2)]) + '</g>'
+                                  '<ellipse cy="0" rx="3.2" ry="3.8" fill="#4a3b32"/><ellipse cx="-3.8" cy="-1.2" rx="1.6" ry=".8" fill="#4a3b32" transform="rotate(-25 -3.8 -1.2)"/>'
+                                  '<ellipse cx="3.8" cy="-1.2" rx="1.6" ry=".8" fill="#4a3b32" transform="rotate(25 3.8 -1.2)"/>'
+                                  '<circle cx="-1.2" cy="-.5" r=".6" fill="#fff"/><circle cx="1.2" cy="-.5" r=".6" fill="#fff"/><ellipse cy="2" rx="1" ry=".6" fill="#ffb3c6"/>'), ev("eidadha")),
+})
+PARTS["background"].update({
+    "ev_lanterns": ("Lantern night", '<rect width="64" height="64" fill="#1c2452"/><g fill="#fff"><circle cx="8" cy="30" r=".7"/><circle cx="56" cy="34" r=".8"/><circle cx="30" cy="4" r=".6"/></g>' + "".join(
+        f'<path d="M{x} 0V{y - 4}" stroke="#d4a72c" stroke-width=".5"/><path d="M{x - 2.5} {y - 4}H{x + 2.5}L{x + 3.5} {y}L{x + 2.5} {y + 5}H{x - 2.5}L{x - 3.5} {y}Z" fill="#f5c542" opacity=".95"/>'
+        f'<path d="M{x - 1.5} {y - 2.5}H{x + 1.5}L{x + 2} {y}L{x + 1.5} {y + 3.5}H{x - 1.5}L{x - 2} {y}Z" fill="#fff3b0"/><circle cx="{x}" cy="{y}" r="7" fill="#f5c542" opacity=".12"/>'
+        for x, y in [(9, 14), (55, 11), (20, 6), (45, 20)]), ev("ramadan")),
+    "ev_leaves": ("Leaf canopy", '<rect width="64" height="64" fill="#d8f0c8"/>' + "".join(
+        f'<path transform="translate({x} {y}) rotate({a})" d="M0-6Q5 0 0 6Q-5 0 0-6Z" fill="{c}"/><path transform="translate({x} {y}) rotate({a})" d="M0-5V5" stroke="#1e5631" stroke-width=".4"/>'
+        for x, y, a, c in [(6, 6, 30, "#4caf50"), (18, 2, -20, "#2e8b57"), (32, 5, 60, "#66bb6a"), (46, 3, 10, "#2e8b57"), (58, 8, -40, "#4caf50"),
+                           (4, 22, 80, "#66bb6a"), (60, 24, -70, "#2e8b57"), (8, 50, 20, "#4caf50"), (57, 52, -30, "#66bb6a"), (52, 38, 45, "#4caf50")]), ev("earth")),
+    "ev_digits": ("Glowing digits", '<rect width="64" height="64" fill="#0d1b2a"/><g font-family="monospace" font-weight="bold" text-anchor="middle">' + "".join(
+        f'<text x="{x}" y="{y}" font-size="{s}" fill="#55acee" opacity="{o}">{d}</text>'
+        for x, y, s, o, d in [(8, 12, 9, .9, 1), (24, 8, 6, .5, 2), (42, 13, 8, .8, 3), (57, 7, 6, .5, 4), (6, 30, 6, .5, 5),
+                              (58, 28, 9, .9, 6), (10, 48, 8, .8, 7), (55, 48, 7, .6, 8), (30, 4, 5, .4, 9), (50, 60, 6, .5, 0), (14, 62, 6, .5, 3)]) + "</g>", ev("numbers")),
+})
+
 COLOR_SLOTS = {"background", "skin", "hair_color", "eye_color", "top_color"}
 # editor tabs: (key, label, slots)
 GROUPS = [("hair", "Hair", ["hair", "hair_color"]), ("brows", "Brows", ["brows"]), ("eyes", "Eyes", ["eyes", "eye_color"]),

@@ -13,6 +13,7 @@ from collections import Counter
 from django.db import transaction
 from django.utils import timezone
 
+from . import events
 from .models import Achievement, Follow, Leaderboard, counted_games
 
 TIERS = ["bronze", "silver", "gold", "legendary", "mythic"]
@@ -181,6 +182,8 @@ def evaluate(user):
 
     for code, tier, game_id in Achievement.objects.filter(user=user).values_list("code", "tier", "game_id"):
         found.setdefault((code, tier), game_id)  # once earned, a badge stays even if the rank is lost
+        if code.startswith("ev_"):
+            found.setdefault((code, "any"), game_id)  # an event badge from any year unlocks its avatar item
     return found, stats
 
 
@@ -207,17 +210,20 @@ def award(user, game):
         with transaction.atomic():
             found, _ = evaluate(user)
             saved = set(Achievement.objects.filter(user=user).values_list("code", "tier"))
-            new = [key for key in found if key not in saved]
+            new = [key for key in found if key not in saved and key[1] != "any"]
             Achievement.objects.bulk_create(
                 [Achievement(user=user, code=code, tier=tier, game_id=found[(code, tier)]) for code, tier in new],
                 ignore_conflicts=True)
-            return badges([key for key in new if found[key] == game.pk], best_only=False)
+            new = badges([key for key in new if found[key] == game.pk], best_only=False)
+        return new + events.award(user, game)
     except Exception:
         logger.exception("achievements: award failed")
         return []
 
 
 def badge(code, tier):
+    if code.startswith("ev_"):
+        return events.badge(code, tier)
     _, name, what, thresholds = FAMILY[code]
     threshold = thresholds[TIERS.index(tier)]
     text = what if code == "lucky" else f"{what}: {threshold}"
@@ -229,7 +235,8 @@ def badge(code, tier):
 def badges(keys, best_only=True):
     """Badges sorted hardest first: by tier, then by family. best_only keeps each family's top tier."""
     order = {f[0]: i for i, f in enumerate(FAMILIES)}
-    keys = sorted(keys, key=lambda k: (-TIERS.index(k[1]), order[k[0]]))
+    keys = sorted((k for k in keys if k[1] != "any"), key=lambda k: (  # event badges (tier = year) rank just above gold
+        -TIERS.index(k[1]) if k[1] in TIERS else -2.5, order.get(k[0], len(order)), -int(k[1]) if k[1].isdigit() else 0))
     if best_only:
         seen = set()
         keys = [k for k in keys if not (k[0] in seen or seen.add(k[0]))]

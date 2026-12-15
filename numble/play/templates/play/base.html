@@ -41,12 +41,14 @@
     <link rel="stylesheet" href="{% static 'play/css/game.css' %}?v=0.0.3">
     <link rel="stylesheet" href="{% static 'play/css/profile.css' %}?v=0.0.1">
     <link rel="stylesheet" href="{% static 'play/css/features.css' %}?v=17">
+    <link rel="stylesheet" href="{% static 'play/css/themes.css' %}?v=1">
     <meta charset="utf-8">
     <meta name="description" content="Numble.One (نمبل) is a number guessing game like Wordle, offering normal play with visual hints, blind play, and daily challenges. Test your mind with visual cues and addictive gameplay!">
     <meta name="author" content="Jad Samara">
 </head>
 
 <body>
+    {% event_state as event_rows %}
     <header>
         {% with page=request.resolver_match.url_name %}
         <nav class="navbar navbar-expand-md header-bg nb-nav">
@@ -121,17 +123,36 @@
                 <label class="nb-pref form-switch" for="nb-dark">
                     <span>🌙 Dark mode</span>
                     <input class="form-check-input" type="checkbox" role="switch" id="nb-dark" {% if request.COOKIES.dark_mode == 'dark' %}checked{% endif %}
-                        onchange="document.documentElement.setAttribute('data-bs-theme', this.checked ? 'dark' : 'light'); document.cookie = 'dark_mode=' + (this.checked ? 'dark' : 'light') + '; path=/; max-age=31536000';">
+                        onchange="document.documentElement.setAttribute('data-bs-theme', this.checked ? 'dark' : 'light'); document.cookie = 'dark_mode=' + (this.checked ? 'dark' : 'light') + '; path=/; max-age=31536000'; window.nbThemes && nbThemes();">
                 </label>
                 <label class="nb-pref form-switch" for="nb-cb">
                     <span>👁️ Colour-blind tiles<small>Blue instead of green</small></span>
                     <input class="form-check-input" type="checkbox" role="switch" id="nb-cb" {% if request.COOKIES.colour_blind %}checked{% endif %}
                         onchange="document.documentElement.toggleAttribute('data-cb', this.checked); document.cookie = 'colour_blind=' + (this.checked ? '1' : '') + '; path=/; max-age=31536000';">
                 </label>
+                <label class="nb-pref form-switch" for="nb-themes">
+                    <span>🎨 Seasonal themes<small>Holiday and season looks</small></span>
+                    <input class="form-check-input" type="checkbox" role="switch" id="nb-themes" {% if not request.COOKIES.no_themes %}checked{% endif %}
+                        onchange="document.cookie = 'no_themes=' + (this.checked ? '' : '1') + '; path=/; max-age=31536000'; location.reload();">
+                </label>
+                <label class="nb-pref form-switch" for="nb-event-cards">
+                    <span>🏁 Seasonal challenges<small>The event card on Home and Play</small></span>
+                    <input class="form-check-input" type="checkbox" role="switch" id="nb-event-cards" {% if not request.COOKIES.no_event_cards %}checked{% endif %}
+                        onchange="document.cookie = 'no_event_cards=' + (this.checked ? '' : '1') + '; path=/; max-age=31536000'; location.reload();">
+                </label>
+                {% if event_rows|length > 1 %}
+                <label class="nb-pref form-switch" for="nb-blend">
+                    <span>🔀 Blend looks<small>When two events overlap</small></span>
+                    <input class="form-check-input" type="checkbox" role="switch" id="nb-blend" {% if request.COOKIES.theme_blend %}checked{% endif %}
+                        onchange="document.cookie = 'theme_blend=' + (this.checked ? '1' : '') + '; path=/; max-age=31536000'; nbThemes();">
+                </label>
+                {% endif %}
             </div>
         </div>
-        
+
     </footer>
+    {{ event_rows|json_script:"nb-events" }}
+    <script src="{% static 'play/js/themes.js' %}?v=1"></script>
 </body>
 
 <script>

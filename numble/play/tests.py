@@ -17,7 +17,7 @@ from django.test import Client, TestCase
 from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
-from . import achievements, avatars, badge_art
+from . import achievements, avatars, badge_art, events
 from .models import Achievement, Avatar, Challenge, Follow, Game, Leaderboard, Reaction, ResetPassword, Streak, friend_ids
 
 PASSWORD = "S3cret-Pa55word!"
@@ -759,6 +759,7 @@ class AvatarTests(TestCase):
 
     def test_every_premium_part_needs_a_real_badge(self):
         tiers = {(f[0], t) for f in achievements.FAMILIES for t, v in zip(achievements.TIERS, f[3]) if v is not None}
+        tiers |= {("ev_" + key, "any") for key in events.EVENTS}  # event items: that event's badge from any year
         premium = [o[2] for options in avatars.PARTS.values() for o in options.values() if o[2]]
         self.assertGreaterEqual(len(premium), 10)
         for badge in premium:
@@ -1583,3 +1584,106 @@ class LogRedactionTests(TestCase):
         self.assertNotIn(token, everything)
         for session in Session.objects.all():
             self.assertNotIn(session.session_key, everything)
+
+
+# ---------- seasonal and holiday events ----------
+D = datetime.date
+
+
+def running(key, phase="during", year="2026"):
+    """events.current() as if only `key` ran today."""
+    today = timezone.now().date()
+    return [{"key": key, "phase": phase, "start": today, "end": today, "year": year, "spans": [(today, today)]}]
+
+
+class EventCalendarTests(TestCase):
+    def setUp(self):
+        events.periods.cache_clear()  # the birthday comes from the first game, so start each test fresh
+        patcher = mock.patch.object(events, "first_day", return_value=D(2024, 5, 1))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(events.periods.cache_clear)
+
+    def test_moving_dates(self):
+        self.assertEqual(events.easter(2027), D(2027, 3, 28))
+        self.assertEqual(events.easter(2027, orthodox=True), D(2027, 5, 2))
+        self.assertEqual(events.easter(2025), events.easter(2025, orthodox=True))  # 2025: both on Apr 20
+        spans = {k: (s, e) for k, s, e in events.periods(2027) if s.year == 2027}
+        self.assertEqual(spans["ramadan"], (D(2027, 2, 8), D(2027, 3, 8)))
+        self.assertEqual(spans["eidfitr"], (D(2027, 3, 9), D(2027, 3, 11)))
+        self.assertEqual(spans["eidadha"], (D(2027, 5, 16), D(2027, 5, 19)))
+        self.assertEqual(spans["lunar"], (D(2027, 2, 6), D(2027, 2, 12)))
+        self.assertEqual(spans["hanukkah"], (D(2027, 12, 25), D(2028, 1, 1)))
+        self.assertIn(("birthday", D(2027, 5, 1), D(2027, 5, 7)), events.periods(2027))
+        self.assertEqual(spans["christmas"], (D(2027, 12, 24), D(2028, 1, 7)))
+
+    def test_what_runs_when(self):
+        keys = lambda day: [(e["key"], e["phase"]) for e in events.current(day)]
+        self.assertEqual(keys(D(2026, 12, 15)), [("autumn", "during"), ("christmas", "before")])  # running first, then the countdown
+        self.assertEqual(keys(D(2026, 12, 25))[:2], [("christmas", "during"), ("winter", "during")])  # a holiday before the season
+        self.assertIn(("christmas", "after"), keys(D(2027, 1, 10)))
+        self.assertNotIn("pi", [k for k, _ in keys(D(2027, 3, 1))])  # one-day events get no countdown
+        easter = [e for e in events.current(D(2027, 4, 30)) if e["key"] == "easter"][0]
+        self.assertEqual(easter["phase"], "during")
+        self.assertEqual(len(easter["spans"]), 2)  # Western and Orthodox Easter count toward one challenge
+        self.assertEqual(easter["year"], "2027")
+        winter = [e for e in events.current(D(2027, 1, 5)) if e["key"] == "winter"][0]
+        self.assertEqual(winter["year"], "2027")
+
+
+class EventChallengeTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+        self.user = User.objects.get(username="player1")
+
+    def test_winning_during_an_event_earns_its_badge_and_item(self):
+        for _ in range(4):
+            past_game(self.user)
+        past_game(self.user, mode="past")  # past dailies don't count
+        with mock.patch.object(events, "current", return_value=running("christmas")):
+            response = win(self.client, start_game(self.client, "easy"))
+            self.assertContains(response, "Ho Ho Ho")  # in the new-badge toast
+            self.assertContains(response, "Unlocked: Santa hat!")
+            found, _ = achievements.evaluate(self.user)
+            self.assertIn(("ev_christmas", "2026"), found)
+            self.assertIn(("ev_christmas", "any"), found)
+            self.assertEqual(Achievement.objects.filter(user=self.user, code__startswith="ev_").count(), 1)  # "any" is never saved
+            self.assertIsNotNone(avatars.clean({"hat": "ev_santa"}, found))
+            win(self.client, start_game(self.client, "easy"))  # a second win doesn't award again
+            self.assertEqual(Achievement.objects.filter(user=self.user, code="ev_christmas").count(), 1)
+        for page in (f"/user/player1/", "/feed/", "/user/player1/achievements/"):
+            self.assertEqual(self.client.get(page).status_code, 200, page)
+        self.assertRedirects(self.client.get("/user/player1/achievements/ev_christmas/"), "/user/player1/achievements/")
+
+    def test_progress_line_after_a_win_and_nothing_once_it_ended(self):
+        with mock.patch.object(events, "current", return_value=running("winter")):
+            self.assertContains(win(self.client, start_game(self.client, "easy")), "1/20")
+        with mock.patch.object(events, "current", return_value=running("winter", "after")):
+            self.assertNotContains(win(self.client, start_game(self.client, "easy")), "th-after")
+            self.assertFalse(Achievement.objects.filter(code__startswith="ev_").exists())
+
+    def test_event_items_are_hidden_until_their_event_runs(self):
+        with mock.patch.object(events, "current", return_value=[]):
+            self.assertNotContains(self.client.get("/account/avatar/?tab=hat"), "Santa hat")
+        with mock.patch.object(events, "current", return_value=running("christmas")):
+            self.assertContains(self.client.get("/account/avatar/?tab=hat"), "Santa hat")
+
+    def test_page_data_and_switches(self):
+        with mock.patch.object(events, "current", return_value=running("winter")):
+            rows = json.loads(re.search(r'id="nb-events"[^>]*>(.*?)</script>', self.client.get("/").content.decode()).group(1))
+            self.assertEqual((rows[0]["key"], rows[0]["have"], rows[0]["need"]), ("winter", 0, 20))
+            self.assertNotIn("have", json.loads(re.search(r'id="nb-events"[^>]*>(.*?)</script>',
+                                                          self.client.get("/leaderboard/").content.decode()).group(1))[0])
+            self.client.cookies["no_themes"] = "1"
+            self.assertContains(self.client.get("/"), 'id="nb-events" type="application/json">[]<')
+            self.assertNotContains(win(self.client, start_game(self.client, "easy")), "th-after")
+
+    def test_friend_day_counts_a_mutual_follower(self):
+        friend = User.objects.create_user("pal", "pal@example.com", PASSWORD)
+        Follow.objects.create(follower=self.user, following=friend)
+        Follow.objects.create(follower=friend, following=self.user)
+        event = running("valentine")[0]
+        past_game(self.user)
+        self.assertEqual(events.progress(self.user, event), (0, 1))
+        past_game(friend)
+        self.assertEqual(events.progress(self.user, event), (1, 1))

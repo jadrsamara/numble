@@ -2,7 +2,7 @@ from django import template
 import newrelic.agent
 
 from .. models import Follow, Game, current_streak, dailies_won, new_reactions
-from .. import avatars, badge_art
+from .. import avatars, badge_art, events
 
 register = template.Library()
 
@@ -202,3 +202,13 @@ def new_followers(user):
 @register.simple_tag
 def new_reaction_count(user):
     return new_reactions(user).count()
+
+
+@register.simple_tag(takes_context=True)
+def event_state(context):
+    return events.state(context["request"])
+
+
+@register.simple_tag(takes_context=True)
+def event_wins(context, game):
+    return events.won(context["request"], game)

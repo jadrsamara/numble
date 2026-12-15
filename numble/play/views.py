@@ -1,4 +1,4 @@
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse, HttpResponseRedirect, HttpResponseNotFound, HttpResponseForbidden, HttpResponseBadRequest
 from django.urls import reverse
 from django.contrib.auth.models import User
@@ -354,8 +354,8 @@ def achievements_view(request, username):
 def achievement_view(request, username, code):
     """One achievement: what it is, every tier, what each unlocks, and (on your own page) your progress."""
     profile_user = get_object_or_404(User, username=username)
-    if code not in achievements.FAMILY:
-        return HttpResponseNotFound()
+    if code not in achievements.FAMILY:  # event badges have no page of their own; their tile says it all
+        return redirect("play:achievements_view", username) if code.startswith("ev_") else HttpResponseNotFound()
     found, stats = achievements.evaluate(profile_user) if username != 'Anonymous' else ({}, {})
     family = achievements.detail(code, found, stats)
     parts = avatars.unlocks(code)

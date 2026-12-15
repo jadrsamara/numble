@@ -1,12 +1,16 @@
 asgiref==3.13.0
 certifi==2026.11.20
 charset-normalizer==3.5.3
+convertdate==2.5.1
 Django==5.2.20
 gunicorn==27.0.1
+hijridate==2.6.0
 idna==3.22
+lunardate==0.3.1
 newrelic==14.4.0
 packaging==26.4
 psycopg2-binary==2.9.13
+PyMeeus==0.5.12
 requests==2.34.2
 sqlparse==0.6.1
 tzdata==2026.6
