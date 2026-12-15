@@ -19,7 +19,7 @@
                         <h5 class="card-title">{{ profile_user.username }}</h5>
                         <p class="card-text">{{ profile_user.first_name }} {{ profile_user.last_name }}</p>
                         {% if profile_user == request.user %}
-                        <a href="#" class="btn btn-sm btn-info" style="color: aliceblue;">Edit Profile</a>
+                        <a href="{% url 'play:edit_profile_view' %}" class="btn btn-sm btn-info" style="color: aliceblue;">Edit Profile</a>
                         {% endif %}
                         {% if profile_user != request.user %}
                         <a href="#" class="btn btn-sm btn-info" style="color: aliceblue;">{{ is_friend }}</a>

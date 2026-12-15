@@ -3,7 +3,8 @@ from django.http import HttpResponse, HttpResponseRedirect, HttpResponseNotFound
 from django.urls import reverse
 from django.contrib.auth.models import User
 from django.views.decorators.http import require_http_methods
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db import transaction
 from django.db.models import F
@@ -255,6 +256,46 @@ def login_done_view(request):
     logger_message = 'New user login'
     request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
     return HttpResponseRedirect(next_page)
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def edit_profile_view(request):
+    """Change name, email or password. A new password needs the current one; the player stays logged in."""
+    user = request.user
+    template_name = "play/regestration/edit_profile.html"
+    if request.method != "POST":
+        return render(request, template_name)
+
+    def error(message):
+        return render(request, template_name, {"error_message": message}, status=400)
+
+    first_name = request.POST.get("firstname", "").strip()
+    last_name = request.POST.get("lastname", "").strip()
+    email = request.POST.get("email", "").strip()
+    new_password = request.POST.get("new_password", "")
+
+    if len(first_name) > 150 or len(last_name) > 150:
+        return error("Name is too long")
+    if len(email) > 50 or not is_valid_email(email):
+        return error("Email is invalid")
+    if User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+        return error("Email is already registered!")
+    if new_password:
+        if not user.check_password(request.POST.get("current_password", "")):
+            return error("Current password is incorrect")
+        if len(new_password) < 8:
+            return error("Password is less than 8 characters long")
+        user.set_password(new_password)
+
+    user.first_name, user.last_name, user.email = first_name, last_name, email
+    user.save()
+    if new_password:
+        update_session_auth_hash(request, user)  # keep this session logged in
+
+    logger_message = 'User profile edited'
+    request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+    return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": user.username}))
 
 
 @newrelic.agent.function_trace()

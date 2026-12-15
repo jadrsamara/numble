@@ -362,6 +362,109 @@ class StreakAndStatsTests(TestCase):
         self.assertContains(client.get("/leaderboard/?game_mode=daily"), "<td>1 📅</td>", html=False)
 
 
+class EditProfileTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+        self.user = User.objects.get(username="player1")
+
+    def edit(self, **changes):
+        data = {"firstname": "First", "lastname": "Last", "email": "player1@example.com",
+                "current_password": "", "new_password": ""}
+        data.update(changes)
+        return self.client.post("/account/edit/", data)
+
+    def test_needs_login(self):
+        response = Client().get("/account/edit/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/login/"))
+        self.assertEqual(Client().post("/account/edit/", {"email": "x@example.com"}).status_code, 302)
+
+    def test_profile_links_to_edit_only_for_its_owner(self):
+        self.assertContains(self.client.get("/user/player1/"), 'href="/account/edit/"')
+        logged_in_client("other")
+        self.assertNotContains(self.client.get("/user/other/"), 'href="/account/edit/"')
+
+    def test_form_is_prefilled(self):
+        page = self.client.get("/account/edit/")
+        self.assertContains(page, 'value="First"')
+        self.assertContains(page, 'value="player1@example.com"')
+
+    def test_change_name_and_email(self):
+        response = self.edit(firstname="  Jane ", lastname="Doe", email="jane@example.com")
+        self.assertRedirects(response, "/user/player1/", fetch_redirect_response=False)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.last_name, self.user.email), ("Jane", "Doe", "jane@example.com"))
+        self.assertTrue(self.user.check_password(PASSWORD))  # untouched
+
+    def test_names_may_be_cleared(self):
+        self.edit(firstname="", lastname="")
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.last_name), ("", ""))
+        self.assertContains(self.client.get("/user/player1/"), "player1")  # initials fall back to the username
+
+    def test_email_checks_match_signup(self):
+        logged_in_client("other")
+        cases = {
+            "not-an-email": "Email is invalid",
+            "": "Email is invalid",
+            "a" * 45 + "@example.com": "Email is invalid",
+            "other@example.com": "Email is already registered!",
+            "OTHER@Example.com": "Email is already registered!",
+        }
+        for email, message in cases.items():
+            with self.subTest(email=email):
+                response = self.edit(email=email)
+                self.assertContains(response, message, status_code=400)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "player1@example.com")
+
+    def test_keeping_own_email_in_other_case_is_fine(self):
+        self.assertEqual(self.edit(email="Player1@Example.com").status_code, 302)
+
+    def test_too_long_name_is_rejected(self):
+        self.assertContains(self.edit(firstname="x" * 151), "Name is too long", status_code=400)
+
+    def test_change_password_keeps_this_session_logged_in(self):
+        other_session = Client()
+        other_session.post("/login/done/", {"username": "player1", "password": PASSWORD})
+        self.edit(current_password=PASSWORD, new_password="brand-new-pass")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("brand-new-pass"))
+        self.assertEqual(self.client.get("/account/edit/").status_code, 200)  # still logged in here
+        self.assertEqual(other_session.get("/account/edit/").status_code, 302)  # other devices are logged out
+        self.assertEqual(Client().post("/login/done/", {"username": "player1", "password": "brand-new-pass"}).status_code, 302)
+
+    def test_password_change_needs_the_current_password(self):
+        for current in ["", "wrong-password"]:
+            with self.subTest(current=current):
+                response = self.edit(current_password=current, new_password="brand-new-pass")
+                self.assertContains(response, "Current password is incorrect", status_code=400)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(PASSWORD))
+
+    def test_short_new_password_is_rejected(self):
+        response = self.edit(current_password=PASSWORD, new_password="short")
+        self.assertContains(response, "less than 8 characters", status_code=400)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(PASSWORD))
+
+    def test_failed_edit_changes_nothing(self):
+        self.edit(firstname="Changed", email="bad", current_password=PASSWORD, new_password="brand-new-pass")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "First")
+        self.assertTrue(self.user.check_password(PASSWORD))
+
+    def test_username_cannot_be_changed(self):
+        self.edit(username="hacker")
+        self.assertTrue(User.objects.filter(username="player1").exists())
+
+    def test_games_and_streak_survive_an_edit(self):
+        win(self.client, start_game(self.client, "easy"))
+        self.edit(firstname="New", current_password=PASSWORD, new_password="brand-new-pass")
+        self.assertEqual(Game.objects.filter(user=self.user, game_won=True).count(), 1)
+        self.assertEqual(Streak.objects.get(user=self.user).streak, 1)
+
+
 class Reveal2DTests(TestCase):
     def test_2d_loss_shows_both_numbers(self):
         client = logged_in_client()
