@@ -20,7 +20,12 @@
 .form-hint { font-size: .85rem; color: var(--bs-secondary-color); margin-bottom: .5rem; }
 
 /* achievements */
-.badge-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; margin-bottom: .75rem; max-width: 520px; }
+/* one row: as many badges as fit (about 5 on a phone, up to 12 on desktop); rows past the first get no height */
+.badge-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); grid-auto-rows: 0; grid-template-rows: auto;
+  column-gap: .4rem; overflow: hidden; margin-bottom: .75rem;
+}
+@media (min-width: 768px) { .badge-list { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } }
 .nb-tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .15rem; font-size: .8rem; line-height: 1.15; }
 .nb-tile .nb-name { overflow-wrap: anywhere; }
 .nb-inline { display: inline-flex; flex-direction: row; gap: .35rem; vertical-align: middle; font-size: .9rem; }
@@ -64,13 +69,12 @@
 }
 .av-actions { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
 .av-actions .btn_ { width: max-content; }
-.av-tabs { display: flex; gap: .35rem; overflow-x: auto; padding: .25rem 0 .5rem; scrollbar-width: none; }
+.av-tabs { display: flex; flex-wrap: wrap; gap: .35rem; padding: .25rem 0 .5rem; }
 .av-tabs input { position: absolute; opacity: 0; pointer-events: none; }
 .av-tabs label { flex-shrink: 0; padding: .35rem .85rem; border-radius: 2rem; border: 1px solid var(--bs-border-color); cursor: pointer; font-size: .9rem; }
 .av-tabs input:checked + label { background: #3f6fd8; border-color: #3f6fd8; color: #fff; }
 .av-tabs input:focus-visible + label { outline: 2px solid #3f6fd8; outline-offset: 2px; }
-.av-panel { display: none; }
-.av-panel h6 { margin: .75rem 0 .4rem; }
+#av-panels h6 { margin: .75rem 0 .4rem; }
 .av-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: .5rem; }
 .av-colors { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
 .av-option {
@@ -92,6 +96,9 @@
 .av-locked .avatar-thumb, .av-locked .av-swatch { opacity: .45; filter: grayscale(.6); }
 .av-locked small { color: var(--bs-secondary-color); }
 .av-note { margin-top: 1rem; }
+
+/* leaderboard */
+.lb-avatar { width: 32px; padding-right: 0 !important; }
 
 /* social */
 .person-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .5rem 0; border-bottom: 1px solid var(--bs-border-color); }

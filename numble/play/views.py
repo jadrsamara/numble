@@ -313,7 +313,7 @@ def avatar_view(request):
 
     current = getattr(getattr(request.user, "avatar", None), "parts", avatars.DEFAULT)
     return render(request, "play/avatar.html", {
-        "groups": avatars.choices(earned, current),
+        "editor": avatars.choices(earned, current, request.GET.get("tab")),
         "preview": avatars.svg(current, 140),
     })
 
@@ -321,13 +321,13 @@ def avatar_view(request):
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def avatar_preview_view(request):
-    """The editor redrawn for the parts picked so far (on every change)."""
+    """The open tab redrawn for the parts picked so far (on every change and tab switch)."""
     parts = avatars.clean(request.GET)
     if parts is None:
         return HttpResponseBadRequest()
     earned, _ = achievements.evaluate(request.user)
     return render(request, "play/avatar_panels.html", {
-        "groups": avatars.choices(earned, parts),
+        "editor": avatars.choices(earned, parts, request.GET.get("tab")),
         "preview": avatars.svg(parts, 140),
         "oob": True,
     })
@@ -335,13 +335,15 @@ def avatar_preview_view(request):
 
 @newrelic.agent.function_trace()
 def achievements_view(request, username):
-    """Every achievement: earned ones in colour (hardest first), the rest greyed; your own progress too."""
+    """Earned achievements, hardest first; on your own page also the rest (greyed) and your progress."""
     profile_user = get_object_or_404(User, username=username)
     found, stats = achievements.evaluate(profile_user) if username != 'Anonymous' else ({}, {})
+    is_same_user = request.user == profile_user
+    rows = achievements.progress(found, stats)
     return render(request, "play/achievements.html", {
         "profile_user": profile_user,
-        "rows": achievements.progress(found, stats),
-        "is_same_user": request.user == profile_user,
+        "rows": rows if is_same_user else [row for row in rows if row["tier"]],  # others: earned only
+        "is_same_user": is_same_user,
     })
 
 
@@ -881,7 +883,7 @@ def user_profile(request, username):
         request,
         template_name,
         {
-            "badges": achievements.badges(found)[:5],  # the hardest; the rest are a click away
+            "badges": achievements.badges(found)[:12],  # the hardest; CSS shows as many as fit in one row
             "is_same_user": is_same_user,
             "profile_user": profile_user,
             "game_history": game_history,

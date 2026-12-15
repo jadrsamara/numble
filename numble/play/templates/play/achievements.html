@@ -7,7 +7,8 @@
 <br>
 <div class="container" style="max-width: 760px;">
     <h2><a href="{% url 'play:user_profile' profile_user.username %}">{{ profile_user.username }}</a> · Achievements</h2>
-    <p><small>Bronze, silver, gold, then legendary. Hardest first; greyed ones are still to earn.</small></p>
+    <p><small>Bronze, silver, gold, then legendary. Hardest first{% if is_same_user %}; greyed ones are still to earn{% endif %}.</small></p>
+    {% if not rows %}<h5>No achievements yet</h5>{% endif %}
     <div class="nb-grid">
         {% for row in rows %}
         <div class="nb-card{% if not row.tier %} nb-card-locked{% endif %}">

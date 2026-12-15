@@ -5,8 +5,8 @@
 
 <div class="container av-page">
     <form class="av-form" method="post" action="{% url 'play:avatar_view' %}"
-        hx-get="{% url 'play:avatar_preview_view' %}" hx-trigger="change[target.name!='tab']" hx-target="#av-panels"
-        hx-params="not csrfmiddlewaretoken,tab">
+        hx-get="{% url 'play:avatar_preview_view' %}" hx-trigger="change" hx-target="#av-panels"
+        hx-params="not csrfmiddlewaretoken" hx-sync="this:replace">
         {% csrf_token %}
         <div class="av-top">
             <div id="av-preview" class="avatar-preview">{{ preview }}</div>
@@ -15,12 +15,10 @@
                 <a href="{% url 'play:user_profile' username=request.user.username %}">Cancel</a>
             </div>
         </div>
-        <style>{% for group in groups %}.av-form:has(#tab-{{ group.key }}:checked) #panel-{{ group.key }} { display: block; }
-        {% endfor %}</style>
         <div class="av-tabs">
-            {% for group in groups %}
-            <input type="radio" name="tab" id="tab-{{ group.key }}" value="{{ group.key }}"{% if forloop.first %} checked{% endif %}>
-            <label for="tab-{{ group.key }}">{{ group.label }}</label>
+            {% for tab in editor.tabs %}
+            <input type="radio" name="tab" id="tab-{{ tab.key }}" value="{{ tab.key }}"{% if tab.open %} checked{% endif %}>
+            <label for="tab-{{ tab.key }}">{{ tab.label }}</label>
             {% endfor %}
         </div>
         <div id="av-panels">{% include "play/avatar_panels.html" %}</div>

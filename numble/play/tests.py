@@ -584,16 +584,18 @@ class AchievementTests(TestCase):
         other = Client().get("/user/player1/achievements/")
         self.assertNotContains(other, "for silver")
         self.assertContains(other, "Winner")
+        self.assertNotContains(other, "nb-locked")  # others see only what was earned
+        self.assertNotContains(other, "Lightning")
         logged_in_client("other")
         self.assertContains(self.client.get("/user/other/"), "No achievements yet")
         self.assertContains(self.client.get("/user/other/"), "/user/other/achievements/")  # See all
 
-    def test_profile_shows_the_five_hardest(self):
+    def test_profile_shows_the_hardest(self):
         found = {(code, "bronze"): None for code, _, _, t in achievements.FAMILIES if t[0] is not None}
         found[("flawless", "silver")] = None
         with mock.patch.object(achievements, "evaluate", return_value=(found, {})):
             page = self.client.get("/user/player1/").content.decode()
-        self.assertEqual(page.count('class="nb-tile"'), 5)
+        self.assertEqual(page.count('class="nb-tile"'), 12)  # CSS shows as many as fit in one row
         self.assertLess(page.index("Flawless"), page.index("Lightning"))  # silver before bronze
 
     def test_every_badge_draws_valid_svg(self):
@@ -730,7 +732,7 @@ class AvatarTests(TestCase):
         self.assertEqual(Avatar.objects.count(), 1)
 
     def test_editor_marks_locked_parts(self):
-        page = self.client.get("/account/avatar/")
+        page = self.client.get("/account/avatar/?tab=hat")
         self.assertContains(page, 'name="hat" value="crown" disabled>', html=False)
         self.assertContains(page, "🔒 Podium gold")
 
@@ -740,7 +742,7 @@ class AvatarTests(TestCase):
 
     def test_badge_unlocks_its_part(self):
         win(self.client, start_game(self.client, "easy"))  # #1 on the board: Podium gold
-        page = self.client.get("/account/avatar/")
+        page = self.client.get("/account/avatar/?tab=hat")
         self.assertContains(page, 'name="hat" value="crown">', html=False)
         self.assertEqual(self.save(hat="crown").status_code, 302)
 
@@ -773,7 +775,30 @@ class AvatarTests(TestCase):
         self.assertFalse(Avatar.objects.exists())
 
     def test_preview_form_keeps_csrf_token_out_of_the_url(self):
-        self.assertContains(self.client.get("/account/avatar/"), 'hx-params="not csrfmiddlewaretoken,tab"')
+        self.assertContains(self.client.get("/account/avatar/"), 'hx-params="not csrfmiddlewaretoken"')
+
+    def test_editor_draws_only_the_open_tab_and_keeps_the_rest(self):
+        self.save(hat="cowboy", pet="panda")
+        page = self.client.get("/account/avatar/preview/", {**Avatar.objects.get(user=self.user).parts, "tab": "pet"})
+        self.assertContains(page, 'name="pet" value="panda" checked', html=False)
+        self.assertNotContains(page, 'type="radio" name="hat"')
+        self.assertContains(page, '<input type="hidden" name="hat" value="cowboy">', html=False)
+
+    def test_mouth_lines_stay_visible_on_dark_skin(self):
+        light = str(avatars.svg({**avatars.DEFAULT, "mouth": "soft", "skin": "tone1"}, 64))
+        dark = str(avatars.svg({**avatars.DEFAULT, "mouth": "soft", "skin": "tone12"}, 64))
+        self.assertIn('stroke="#1b0f0a"', light)
+        self.assertIn('stroke="#f1b0a4"', dark)
+        self.assertNotIn("__", dark)  # every placeholder filled
+
+    def test_leaderboard_names_line_up(self):
+        client = logged_in_client("avatar1")
+        client.post("/account/avatar/", avatars.DEFAULT)
+        win(client, start_game(client, "easy"))
+        win(self.client, start_game(self.client, "easy"))  # player1 has no avatar
+        board = self.client.get("/leaderboard/?game_mode=easy").content.decode()
+        self.assertEqual(board.count('<td class="lb-avatar">'), 2)  # every row has the avatar cell, filled or empty
+        self.assertIn('<td class="lb-avatar"></td>', board)
 
     def test_leaderboard_query_count_does_not_grow_with_rows(self):
         for name in ["avatar1", "avatar2", "avatar3"]:
