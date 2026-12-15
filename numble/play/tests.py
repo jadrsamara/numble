@@ -413,6 +413,15 @@ class LeaderboardTests(TestCase):
         self.assertEqual(ranks, {"fast": 1, "slow": 2})
         self.assertContains(self.client.get("/leaderboard/?game_mode=easy"), "fast")
 
+    def test_every_mode_has_a_leaderboard_tab(self):
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                response = self.client.get(f"/leaderboard/?game_mode={mode}")
+                self.assertEqual(response.context["game_mode"], mode)
+                self.assertEqual(sorted(response.context["other_modes"] + [mode]), sorted(MODES))
+        self.assertEqual(self.client.get("/leaderboard/?game_mode=1v1").context["game_mode"], "easy")
+        self.assertEqual(self.client.get("/games/1v1/").status_code, 404)
+
     def fill(self, count, tries=3, seconds=60):
         """Put `count` won games on the easy leaderboard, ranks 1..count, all equally good."""
         user = User.objects.create_user("filler", password=PASSWORD)
@@ -723,11 +732,10 @@ class FrontEndFixTests(TestCase):
 # ---------- theme ----------
 
 class ThemeTests(TestCase):
-    def test_switch_theme_redirects(self):
-        response = self.client.get("/switch_theme/", HTTP_REFERER="http://testserver/leaderboard/")
-        self.assertEqual(response["Location"], "http://testserver/leaderboard/")
-        self.assertIn("dark_mode", response.cookies)
-        self.assertEqual(self.client.get("/switch_theme/", HTTP_REFERER="https://evil.example/")["Location"], "/")
+    def test_theme_is_switched_in_the_browser(self):
+        page = self.client.get("/").content.decode()
+        self.assertIn('document.cookie = "dark_mode=dark; path=/"', page)
+        self.assertEqual(self.client.get("/switch_theme/").status_code, 404)  # old unused server route
 
     def test_theme_cookie_sets_page_theme(self):
         self.client.cookies["dark_mode"] = "dark"
