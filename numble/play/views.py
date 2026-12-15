@@ -265,7 +265,7 @@ def login_done_view(request):
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def edit_profile_view(request):
-    """Change name, email or password. A new password needs the current one; the player stays logged in."""
+    """Change name, email or password. A new email or password needs the current password; the player stays logged in."""
     user = request.user
     template_name = "play/regestration/edit_profile.html"
     if request.method != "POST":
@@ -285,9 +285,10 @@ def edit_profile_view(request):
         return error("Email is invalid")
     if User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
         return error("Email is already registered!")
+    # the email can reset the password, so it is protected like one
+    if (new_password or email.lower() != user.email.lower()) and not user.check_password(request.POST.get("current_password", "")):
+        return error("Enter your current password to change your email or password")
     if new_password:
-        if not user.check_password(request.POST.get("current_password", "")):
-            return error("Current password is incorrect")
         if len(new_password) < 8:
             return error("Password is less than 8 characters long")
         user.set_password(new_password)

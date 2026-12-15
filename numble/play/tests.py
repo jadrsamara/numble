@@ -415,11 +415,19 @@ class EditProfileTests(TestCase):
         self.assertContains(page, 'value="player1@example.com"')
 
     def test_change_name_and_email(self):
-        response = self.edit(firstname="  Jane ", lastname="Doe", email="jane@example.com")
+        response = self.edit(firstname="  Jane ", lastname="Doe", email="jane@example.com", current_password=PASSWORD)
         self.assertRedirects(response, "/user/player1/", fetch_redirect_response=False)
         self.user.refresh_from_db()
         self.assertEqual((self.user.first_name, self.user.last_name, self.user.email), ("Jane", "Doe", "jane@example.com"))
         self.assertTrue(self.user.check_password(PASSWORD))  # untouched
+
+    def test_email_change_needs_the_current_password(self):
+        for current in ["", "wrong-password"]:
+            with self.subTest(current=current):
+                self.assertContains(self.edit(email="thief@example.com", current_password=current), "Enter your current password", status_code=400)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "player1@example.com")
+        self.assertEqual(self.edit(firstname="Jane").status_code, 302)  # a name alone needs no password
 
     def test_names_may_be_cleared(self):
         self.edit(firstname="", lastname="")
@@ -463,7 +471,7 @@ class EditProfileTests(TestCase):
         for current in ["", "wrong-password"]:
             with self.subTest(current=current):
                 response = self.edit(current_password=current, new_password="brand-new-pass")
-                self.assertContains(response, "Current password is incorrect", status_code=400)
+                self.assertContains(response, "Enter your current password", status_code=400)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(PASSWORD))
 

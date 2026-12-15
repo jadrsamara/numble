@@ -33,18 +33,18 @@
                         value="{{ request.POST.email|default:request.user.email }}">
                 </div>
 
-                <h5 class="form-section">Change password</h5>
-                <p class="form-hint">Optional. Fill in both to change it; leave both empty to keep your current password.</p>
+                <h5 class="form-section">New password</h5>
+                <p class="form-hint">Leave empty to keep the one you have.</p>
 
                 <div class="form-row">
-                    <label class="form-label" for="current_password"><b>Current Password</b></label>
-                    <input class="form-control" type="password" name="current_password" id="current_password" autocomplete="current-password">
+                    <input class="form-control" type="password" name="new_password" id="new_password" aria-label="New password" autocomplete="new-password"
+                        pattern=".{8,}" title="Must contain at least 8 or more characters">
                 </div>
 
+                <h5 class="form-section">Current password</h5>
+                <p class="form-hint">Only needed to change your email or password.</p>
                 <div class="form-row">
-                    <label class="form-label" for="new_password"><b>New Password</b></label>
-                    <input class="form-control" type="password" name="new_password" id="new_password" autocomplete="new-password"
-                        pattern=".{8,}" title="Must contain at least 8 or more characters">
+                    <input class="form-control" type="password" name="current_password" id="current_password" aria-label="Current password" autocomplete="current-password">
                 </div>
 
                 {% if error_message %}<p><strong style="color: red;">{{ error_message }}</strong></p>{% endif %}
