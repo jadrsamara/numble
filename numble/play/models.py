@@ -13,6 +13,7 @@ GAME_MODES = {
     "daily": "Daily Numble",
     "blind": "Blind Game Mode",
     "2d": "2 Dimensional Game Mode",
+    "past": "Past Daily",  # a past day's daily, replayed for fun
 }
 
 
@@ -182,6 +183,36 @@ class Follow(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["follower", "following"], name="follow_once")]
+
+
+class Challenge(models.Model):
+    """`game` replays `original`'s puzzle through a challenge link. Just for fun: it counts for nothing."""
+    original = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="challenges")
+    game = models.OneToOneField(Game, on_delete=models.CASCADE, related_name="challenge")
+
+
+class PastDaily(models.Model):
+    """`game` replays the daily of `day` (mode "past"). Just for fun: it counts for nothing."""
+    game = models.OneToOneField(Game, on_delete=models.CASCADE, related_name="past_daily")
+    day = models.DateField()
+
+
+class Reaction(models.Model):
+    """A 👏 from `user` on a feed item: a finished game or an earned badge."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, null=True)
+    achievement = models.ForeignKey(Achievement, on_delete=models.CASCADE, null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "game"], condition=models.Q(game__isnull=False), name="clap_game_once"),
+            models.UniqueConstraint(fields=["user", "achievement"], condition=models.Q(achievement__isnull=False), name="clap_badge_once"),
+        ]
+
+
+def counted_games():
+    """Games that count for streaks, leaderboards, badges and stats: not past dailies or challenges."""
+    return Game.objects.exclude(game_mode="past").filter(challenge__isnull=True)
 
 
 def friend_ids(user):

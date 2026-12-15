@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
 from . import achievements, avatars, badge_art
-from .models import Achievement, Avatar, Follow, Game, Leaderboard, ResetPassword, Streak, friend_ids
+from .models import Achievement, Avatar, Challenge, Follow, Game, Leaderboard, Reaction, ResetPassword, Streak, friend_ids
 
 PASSWORD = "S3cret-Pa55word!"
 MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
@@ -1464,6 +1464,110 @@ class StatsPageTests(TestCase):
         self.assertIn(": won", page)  # yesterday's daily on the calendar
         self.assertIn('class="active">daily', self.client.get("/user/player1/stats/?mode=daily").content.decode())
         self.assertContains(self.client.get("/user/nobody/stats/"), "", status_code=404)
+
+
+# ---------- challenges, past dailies, claps ----------
+
+class ChallengeTests(TestCase):
+    def setUp(self):
+        self.alice, self.bob = logged_in_client("alice"), logged_in_client("bobby")
+        self.original = start_game(self.alice, "2d")
+        guess(self.alice, self.original, wrong(self.original.number), wrong(self.original.number2))
+        win(self.alice, self.original)
+
+    def accept(self, client, game):
+        response = client.get(f"/challenge/{game.pk}/")
+        self.assertEqual(response.status_code, 302)
+        return Game.objects.get(pk=int(response["Location"].rstrip("/").split("/")[-1]))
+
+    def test_friend_gets_the_same_puzzle_once_and_it_counts_for_nothing(self):
+        self.assertContains(self.alice.get(f"/games/2d/{self.original.pk}/"), f"/challenge/{self.original.pk}/")
+        game = self.accept(self.bob, self.original)
+        self.assertEqual((game.number, game.number2, game.pivot, game.user.username),
+                         (self.original.number, self.original.number2, self.original.pivot, "bobby"))
+        self.assertEqual(self.accept(self.bob, self.original), game)  # same game when the link is opened again
+        self.assertContains(self.bob.get(f"/games/2d/{game.pk}/"), "A challenge")
+        self.assertNotEqual(start_game(self.bob, "2d"), game)  # normal 2D play doesn't resume the challenge
+
+        response = win(self.bob, Game.objects.get(pk=game.pk))
+        self.assertContains(response, "⚔️ Challenge")
+        board = response.content.decode()
+        self.assertLess(board.index("bobby</a>"), board.index("alice</a>"))  # 1 try beats 2
+        bob = User.objects.get(username="bobby")
+        self.assertFalse(Streak.objects.filter(user=bob).exists())
+        self.assertFalse(Leaderboard.objects.filter(user=bob).exists())
+        self.assertFalse(Achievement.objects.filter(user=bob).exists())
+        self.assertNotIn(">bobby</a>", self.client.get("/leaderboard/?game_mode=2d&period=month").content.decode())
+
+    def test_links_lead_to_the_first_player_and_need_a_login(self):
+        game = self.accept(self.bob, self.original)
+        win(self.bob, Game.objects.get(pk=game.pk))
+        carol = logged_in_client("carol")
+        self.assertEqual(Challenge.objects.get(game=self.accept(carol, game)).original, self.original)
+        self.assertEqual(self.accept(self.alice, self.original), self.original)  # your own puzzle: back to it
+        self.assertTrue(Client().get(f"/challenge/{self.original.pk}/")["Location"].startswith("/login/"))
+        unfinished = start_game(self.alice, "easy")
+        self.assertEqual(self.bob.get(f"/challenge/{unfinished.pk}/").status_code, 404)
+        daily = start_game(self.alice, "daily")
+        win(self.alice, daily)
+        self.assertEqual(self.bob.get(f"/challenge/{daily.pk}/").status_code, 404)
+
+
+class PastDailyTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+        self.day = timezone.now().date() - datetime.timedelta(days=3)
+
+    def test_play_a_past_daily_once_for_fun(self):
+        page = self.client.get("/daily/archive/").content.decode()
+        self.assertEqual(page.count("<small>▶ Play"), 30)
+        response = self.client.get(f"/daily/{self.day}/")
+        game = Game.objects.get(pk=int(response["Location"].rstrip("/").split("/")[-1]))
+        self.assertEqual((game.game_mode, game.number), ("past", original_daily_number(self.day)))
+        self.assertContains(self.client.get(f"/games/past/{game.pk}/"), "replayed just for fun")
+        win(self.client, game)
+        self.assertEqual(self.client.get(f"/daily/{self.day}/")["Location"], f"/games/past/{game.pk}/")
+        self.assertIn("✓ 1 🎯", self.client.get("/daily/archive/").content.decode())
+
+        user = User.objects.get(username="player1")
+        self.assertFalse(Streak.objects.filter(user=user).exists())
+        self.assertFalse(Achievement.objects.filter(user=user).exists())
+        self.assertNotContains(self.client.get("/user/player1/stats/"), ">past<")
+
+    def test_only_the_last_30_days(self):
+        today = timezone.now().date()
+        self.assertEqual(self.client.get(f"/daily/{today}/").status_code, 404)
+        self.assertEqual(self.client.get(f"/daily/{today - datetime.timedelta(days=31)}/").status_code, 404)
+        self.assertTrue(Client().get("/daily/archive/")["Location"].startswith("/login/"))
+
+
+class ClapTests(TestCase):
+    def setUp(self):
+        self.alice, self.bob = logged_in_client("alice"), logged_in_client("bobby")
+        self.alice.post("/user/bobby/follow/")
+        self.game = start_game(self.bob, "easy")
+        win(self.bob, self.game)
+
+    def clap(self, client, **target):
+        return client.post("/feed/clap/", target)
+
+    def test_clap_a_game_and_a_badge_then_take_it_back(self):
+        self.assertContains(self.alice.get("/feed/"), 'hx-post="/feed/clap/"')
+        self.assertContains(self.clap(self.alice, game=self.game.pk), "👏 1")
+        badge = Achievement.objects.filter(user__username="bobby").first()
+        self.assertContains(self.clap(self.alice, achievement=badge.pk), "👏 1")
+        self.assertEqual(Reaction.objects.count(), 2)
+        self.assertContains(self.bob.get("/feed/"), 'title="alice">👏 1')  # bobby sees his cheered items
+        self.assertNotContains(self.clap(self.alice, game=self.game.pk), "👏 1")  # clapping again takes it back
+        self.assertEqual(Reaction.objects.count(), 1)
+
+    def test_no_clapping_for_yourself_or_unfinished_games(self):
+        self.assertEqual(self.clap(self.bob, game=self.game.pk).status_code, 403)
+        unfinished = start_game(self.bob, "medium")
+        self.assertEqual(self.clap(self.alice, game=unfinished.pk).status_code, 404)
+        self.assertEqual(self.clap(self.alice, game="x").status_code, 400)
+        self.assertEqual(Client().post("/feed/clap/", {"game": self.game.pk}).status_code, 302)
+        self.assertEqual(Reaction.objects.count(), 0)
 
 
 # ---------- logging ----------

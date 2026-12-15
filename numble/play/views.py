@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, login, logout, update_session_auth
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from collections import Counter
@@ -25,7 +25,8 @@ from secrets import token_urlsafe
 
 from custom_log_handler import redact_url
 
-from .models import Achievement, Avatar, Follow, Game, Leaderboard, Streak, ResetPassword, current_streak, dailies_won, friend_ids
+from .models import (Achievement, Avatar, Challenge, Follow, Game, Leaderboard, PastDaily, Reaction, Streak, ResetPassword,
+                     counted_games, current_streak, dailies_won, friend_ids)
 from . import achievements, avatars
 
 
@@ -54,6 +55,7 @@ GAME_TRIES_LIMIT = {
     'daily': 7, 
     'blind': 12,
     '2d': 7,
+    'past': 7,
 }
 GAME_TIMEOUT = 15
 LEADERBOARD_SIZE = 20
@@ -372,7 +374,7 @@ def achievement_view(request, username, code):
 def stats_view(request, username):
     """A player's numbers per mode, how many tries their wins take, and a calendar of dailies."""
     profile_user = get_object_or_404(User, username=username)
-    games = list(Game.objects.filter(user=profile_user, game_completed=True)
+    games = list(counted_games().filter(user=profile_user, game_completed=True)
                  .only("game_mode", "game_won", "number_of_tries", "duration", "date"))
 
     modes = []
@@ -451,22 +453,58 @@ def follow_list_view(request, username, followers):
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def feed_view(request):
-    """The last two weeks of wins, losses and new badges from the players you follow."""
+    """The last two weeks of wins, losses and new badges from the players you follow, with their 👏
+    (your own show up once someone claps for them)."""
     since = timezone.now().date() - datetime.timedelta(days=14)
-    followed = Follow.objects.filter(follower=request.user).values_list("following_id", flat=True)
-    games = (Game.objects.filter(user__in=followed, game_completed=True, date__gte=since)
+    followed = list(Follow.objects.filter(follower=request.user).values_list("following_id", flat=True))
+    shown = Q(user__in=followed) | Q(user=request.user, reaction__isnull=False)
+    games = (Game.objects.filter(shown, game_completed=True, date__gte=since).distinct()
              .select_related("user__avatar").order_by("-pk")[:50])
-    badges = (Achievement.objects.filter(user__in=followed, game__date__gte=since)
+    badges = (Achievement.objects.filter(shown, game__date__gte=since).distinct()
               .select_related("user__avatar", "game").order_by("-game_id")[:50])
 
     def finished(game):
         return utc_datetime(game.date, game.start_time) + (game.duration or datetime.timedelta())
 
-    items = [{"when": finished(g), "user": g.user, "game": g} for g in games]
-    items += [{"when": finished(a.game), "user": a.user, "badge": achievements.badge(a.code, a.tier), "game": a.game}
-              for a in badges]
+    items = [{"when": finished(g), "user": g.user, "game": g, "clap": ("game", g.pk)} for g in games]
+    items += [{"when": finished(a.game), "user": a.user, "badge": achievements.badge(a.code, a.tier), "game": a.game,
+               "clap": ("achievement", a.pk)} for a in badges]
     items.sort(key=lambda item: item["when"], reverse=True)
-    return render(request, "play/feed.html", {"items": items[:50], "follows_anyone": followed.exists()})
+    items = items[:50]
+    add_claps(items, request.user)
+    return render(request, "play/feed.html", {"items": items, "follows_anyone": bool(followed)})
+
+
+def add_claps(items, user):
+    """Give each feed item the names of who clapped for it and whether `user` did."""
+    claps = Reaction.objects.filter(Q(game__in=[pk for kind, pk in (i["clap"] for i in items) if kind == "game"])
+                                    | Q(achievement__in=[pk for kind, pk in (i["clap"] for i in items) if kind == "achievement"]))
+    names = {}
+    for game_id, achievement_id, name in claps.values_list("game_id", "achievement_id", "user__username"):
+        names.setdefault(("game", game_id) if game_id else ("achievement", achievement_id), []).append(name)
+    for item in items:
+        item["claps"] = names.get(item["clap"], [])
+        item["clapped"] = user.username in item["claps"]
+
+
+@require_http_methods(["POST"])
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def clap_view(request):
+    """Give or take back your 👏 on someone else's finished game or badge; answers with the new button."""
+    kind = "game" if "game" in request.POST else "achievement"
+    pk = request.POST.get(kind, "")
+    if not pk.isdecimal():
+        return HttpResponseBadRequest()
+    target = get_object_or_404(Game.objects.filter(game_completed=True) if kind == "game" else Achievement.objects, pk=pk)
+    if target.user == request.user:
+        return HttpResponseForbidden()
+    clap, created = Reaction.objects.get_or_create(user=request.user, **{kind: target})
+    if not created:
+        clap.delete()
+    item = {"user": target.user, "clap": (kind, target.pk)}
+    add_claps([item], request.user)
+    return render(request, "play/clap.html", {"item": item})
 
 
 @newrelic.agent.function_trace()
@@ -504,7 +542,7 @@ def generate_numbers_by_seed(seed, number_of_digits):
 @newrelic.agent.function_trace()
 def get_a_new_game_number(game_mode, request):
     number_pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]
-    if game_mode in ['easy', 'blind', '2d']:
+    if game_mode in ['easy', 'blind', '2d', 'past']:
         game_number = random.sample(number_pool, 4)
         return ''.join(str(num) for num in game_number)
     if game_mode == 'medium':
@@ -564,7 +602,7 @@ def game_view(request, game_mode):
     user = get_user_from_request(request)
 
     if not request.user.is_anonymous:
-        game = Game.objects.filter(user=user, game_completed=False, game_mode=game_mode).first()
+        game = Game.objects.filter(user=user, game_completed=False, game_mode=game_mode, challenge__isnull=True).first()
     else: 
         game = None
 
@@ -599,6 +637,63 @@ def game_view(request, game_mode):
         )
 
     return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode":game_mode, "game_id":game.pk}))
+
+
+CHALLENGE_MODES = ['easy', 'medium', 'hard', 'blind', '2d']
+ARCHIVE_DAYS = 30
+
+
+def open_game(game):
+    return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode": game.game_mode, "game_id": game.pk}))
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def challenge_view(request, game_id):
+    """Play the same puzzle as a finished game, from a link its player shared (once per player)."""
+    original = get_object_or_404(Game, pk=game_id, game_completed=True, game_mode__in=CHALLENGE_MODES)
+    challenge = Challenge.objects.filter(game=original).first()
+    if challenge:  # a link shared from a challenge game points at the puzzle's first player
+        original = challenge.original
+    if original.user == request.user:
+        return open_game(original)
+    game = Game.objects.filter(challenge__original=original, user=request.user).first()
+    if game is None:
+        if original.game_mode == '2d':
+            game = Game.objects.create_2d_game(request.user, '2d', original.number, original.number2, original.pivot, GAME_TIMEOUT)
+        else:
+            game = Game.objects.create_game(request.user, original.game_mode, original.number, GAME_TIMEOUT)
+        Challenge.objects.create(original=original, game=game)
+    return open_game(game)
+
+
+def archive_days():
+    today = timezone.now().date()
+    return [today - datetime.timedelta(days=n) for n in range(1, ARCHIVE_DAYS + 1)]
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def daily_archive_view(request):
+    """The last 30 days' dailies (the one guests got that day), to replay once each, for fun."""
+    days = archive_days()
+    played = {p.day: p.game for p in PastDaily.objects.filter(game__user=request.user, day__in=days).select_related("game")}
+    return render(request, "play/daily_archive.html", {"days": [{"day": day, "game": played.get(day)} for day in days]})
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def past_daily_view(request, day):
+    day = datetime.date.fromisoformat(day)
+    if day not in archive_days():
+        return HttpResponseNotFound()
+    past = PastDaily.objects.filter(game__user=request.user, day=day).select_related("game").first()
+    if past:
+        return open_game(past.game)
+    number = ''.join(str(n) for n in generate_numbers_by_seed(int(day.strftime('%Y%m%d')), number_of_digits=4))
+    game = Game.objects.create_game(request.user, 'past', number, GAME_TIMEOUT)
+    PastDaily.objects.create(game=game, day=day)
+    return open_game(game)
 
 
 def utc_datetime(date, time):
@@ -783,9 +878,14 @@ def game_forfeit_view(request, game_mode, game_id):
     return htmx_game_submit(request, game, new_badges=award_if_player(user, game))
 
 
+def for_fun(game):
+    """Past dailies and challenge games count for nothing: no streak, leaderboard or badges."""
+    return game.game_mode == 'past' or Challenge.objects.filter(game=game).exists()
+
+
 def award_if_player(user, game):
     """Badges this finished game earned (guests don't collect badges)."""
-    if not game.game_completed or user.username == 'Anonymous':
+    if not game.game_completed or user.username == 'Anonymous' or for_fun(game):
         return []
     return achievements.award(user, game)
 
@@ -895,7 +995,8 @@ def game_submit_view(request, game_mode, game_id):
 
         if won:
             game.game_won = True
-            game_won_options(game, user, game_mode, request)
+            if not for_fun(game):
+                game_won_options(game, user, game_mode, request)
             logger_message = f'{game.game_mode} game won'
             request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
         else:
@@ -1009,7 +1110,7 @@ def leaderboard_view(request):
 
 def month_board(game_mode):
     """This month's board: each player's best win since the 1st, ranked like the all-time one."""
-    games = (Game.objects.filter(game_mode=game_mode, game_won=True, game_completed=True,
+    games = (counted_games().filter(game_mode=game_mode, game_won=True, game_completed=True,
                                  date__gte=timezone.now().date().replace(day=1))
              .exclude(user__username='Anonymous').select_related('user__avatar')
              .order_by('number_of_tries', 'duration', 'pk'))

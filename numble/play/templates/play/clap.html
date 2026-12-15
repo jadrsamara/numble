@@ -1,0 +1,7 @@
+{% if item.user != request.user %}
+<button type="button" class="nb-clap{% if item.clapped %} on{% endif %}" hx-post="{% url 'play:clap_view' %}"
+    hx-vals='{"{{ item.clap.0 }}": {{ item.clap.1 }}}' hx-swap="outerHTML"
+    title="{{ item.claps|join:', '|default:'Clap' }}" aria-pressed="{{ item.clapped|yesno:'true,false' }}">👏{% if item.claps %} {{ item.claps|length }}{% endif %}</button>
+{% elif item.claps %}
+<span class="nb-clap" title="{{ item.claps|join:', ' }}">👏 {{ item.claps|length }}</span>
+{% endif %}

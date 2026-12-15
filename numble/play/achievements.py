@@ -13,7 +13,7 @@ from collections import Counter
 from django.db import transaction
 from django.utils import timezone
 
-from .models import Achievement, Follow, Game, Leaderboard
+from .models import Achievement, Follow, Leaderboard, counted_games
 
 TIERS = ["bronze", "silver", "gold", "legendary", "mythic"]
 MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
@@ -160,7 +160,7 @@ def evaluate(user):
                 found[(code, tier)] = game_id
 
     stats = Counter()
-    games = Game.objects.filter(user=user, game_completed=True).order_by("pk").only(
+    games = counted_games().filter(user=user, game_completed=True).order_by("pk").only(
         "pk", "date", "game_mode", "game_won", "number_of_tries", "duration")
     for game, stats in replay(games):
         for code in stats:
@@ -187,7 +187,7 @@ def evaluate(user):
 def reign_days():
     """Days each player has held #1, summed over boards, from game history: #1 is the best win so far
     (fewest tries, then fastest; a tie keeps the earlier one), as on the leaderboard."""
-    games = (Game.objects.filter(game_won=True, game_completed=True).exclude(user__username="Anonymous")
+    games = (counted_games().filter(game_won=True, game_completed=True).exclude(user__username="Anonymous")
              .order_by("date", "pk").values_list("game_mode", "date", "number_of_tries", "duration", "user_id"))
     days, best = Counter(), {}  # best: mode -> ((tries, duration), holder, since)
     for mode, date, tries, duration, user_id in games:

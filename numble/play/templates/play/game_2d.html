@@ -25,6 +25,7 @@
     <p>**Note: there is no digit repetition for each number (but the two numbers can have some matching digits).</p>
     
 
+    {% include "play/fun_note.html" %}
     <div id="parent-div">
         {% for game_try in game_tries_range %}
         {% get_value_1d game_tries game_try as game_try_1 %}

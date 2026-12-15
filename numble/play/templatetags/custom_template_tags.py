@@ -1,7 +1,8 @@
+import datetime
 from django import template
 import newrelic.agent
 
-from .. models import Follow, Game, current_streak, dailies_won
+from .. models import Challenge, Follow, Game, current_streak, dailies_won
 from .. import avatars, badge_art
 
 register = template.Library()
@@ -206,6 +207,18 @@ def share_text(game):
     day = f" {game.date:%b} {game.date.day}" if game.game_mode == 'daily' else ''
     head = f"Numble {game.game_mode}{day} {score}/{GAME_TRIES_LIMIT[game.game_mode]} ⏲️ {convert_to_readable_time(game.duration)}"
     return '\n'.join([head, *lines, 'https://numble.one'])
+
+
+@register.simple_tag
+def challenge_board(game):
+    """Everyone who played this puzzle through a challenge link, best first; empty if nobody did."""
+    challenge = Challenge.objects.filter(game=game).select_related("original__user__avatar").first()
+    original = challenge.original if challenge else game
+    games = [original] + [c.game for c in original.challenges.select_related("game__user__avatar")]
+    if len(games) == 1:
+        return []
+    return sorted(games, key=lambda g: (not g.game_won, not g.game_completed, g.number_of_tries,
+                                        g.duration or datetime.timedelta.max))
 
 
 @register.simple_tag

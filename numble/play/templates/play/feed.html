@@ -7,7 +7,10 @@
 <br>
 <div class="container" style="max-width: 640px;">
     <h2>Feed</h2>
-    <p><small>The last two weeks from the players you follow.</small></p>
+    <p><small>The last two weeks from the players you follow. Tap 👏 to cheer them on; your own games show here once someone does.</small></p>
+    {% if not follows_anyone %}
+    <p>Follow players from their profile or the <a href="{% url 'play:leaderboard_view' %}">leaderboard</a> to see their games here.</p>
+    {% endif %}
     {% for item in items %}
     <div class="person-row">
         <a href="{% url 'play:user_profile' item.user.username %}">{% avatar item.user 32 "👤" %} {{ item.user.username }}</a>
@@ -18,14 +21,13 @@
         {% else %}
         <span>lost <a href="{% url 'play:game_by_id_view' item.game.game_mode item.game.pk %}">{{ item.game.game_mode }}</a> ({{ item.game.lose_reason }})</span>
         {% endif %}
-        <small class="ms-auto text-body-secondary" title="{{ item.when }}">{{ item.when|timesince }} ago</small>
+        <span class="ms-auto d-flex align-items-center gap-2">
+            <small class="text-body-secondary" title="{{ item.when }}">{{ item.when|timesince }} ago</small>
+            {% include "play/clap.html" %}
+        </span>
     </div>
     {% empty %}
-    {% if follows_anyone %}
     <p>Nothing in the last two weeks.</p>
-    {% else %}
-    <p>Follow players from their profile or the <a href="{% url 'play:leaderboard_view' %}">leaderboard</a> to see their games here.</p>
-    {% endif %}
     {% endfor %}
 </div>
 
