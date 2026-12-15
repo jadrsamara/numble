@@ -173,6 +173,23 @@ class Avatar(models.Model):
     parts = models.JSONField(default=dict)
 
 
+class Follow(models.Model):
+    """`follower` follows `following`; two players who follow each other are friends."""
+    follower = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="following_set")
+    following = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="follower_set")
+    created_at = models.DateTimeField(auto_now_add=True)
+    seen = models.BooleanField(default=False)  # has `following` seen this new follower yet
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["follower", "following"], name="follow_once")]
+
+
+def friend_ids(user):
+    """Ids of the players `user` follows who follow back."""
+    following = Follow.objects.filter(follower=user).values_list("following_id", flat=True)
+    return set(Follow.objects.filter(following=user, follower_id__in=following).values_list("follower_id", flat=True))
+
+
 def current_streak(user):
     """A streak's date is the day it must be extended by; once that day has passed it is 0."""
     streak = Streak.objects.filter(user=user).first()

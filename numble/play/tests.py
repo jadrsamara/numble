@@ -17,8 +17,8 @@ from django.test import Client, TestCase
 from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
-from . import achievements, avatars
-from .models import Achievement, Avatar, Game, Leaderboard, ResetPassword, Streak
+from . import achievements, avatars, badge_art
+from .models import Achievement, Avatar, Follow, Game, Leaderboard, ResetPassword, Streak, friend_ids
 
 PASSWORD = "S3cret-Pa55word!"
 MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
@@ -305,6 +305,15 @@ class GameFlowTests(TestCase):
         self.assertEqual(game.number[game.pivot], game.number2[game.pivot])
         self.assertEqual(len(set(game.number2)), 4)
 
+    def test_2d_arrow_keys_know_the_shared_cell(self):
+        game = start_game(self.client, "2d")
+        page = self.client.get(f"/games/2d/{game.pk}/")
+        self.assertContains(page, f"var pivot = {game.pivot};")
+        self.assertContains(page, 'class="btn_ white row-item user-input-vertical"', count=3)
+        for mode in ["easy", "blind"]:  # one row: the same arrow keys, no shared cell
+            other = start_game(self.client, mode)
+            self.assertContains(self.client.get(f"/games/{mode}/{other.pk}/"), "var pivot = null;")
+
 
 class StreakAndStatsTests(TestCase):
     def test_first_win_starts_streak(self):
@@ -381,9 +390,10 @@ class EditProfileTests(TestCase):
         self.assertEqual(Client().post("/account/edit/", {"email": "x@example.com"}).status_code, 302)
 
     def test_profile_links_to_edit_only_for_its_owner(self):
-        self.assertContains(self.client.get("/user/player1/"), 'href="/account/edit/"')
+        button = 'href="/account/edit/" class="btn btn-sm btn-info"'
+        self.assertContains(self.client.get("/user/player1/"), button)
         logged_in_client("other")
-        self.assertNotContains(self.client.get("/user/other/"), 'href="/account/edit/"')
+        self.assertNotContains(self.client.get("/user/other/"), button)  # someone else's profile
 
     def test_form_is_prefilled(self):
         page = self.client.get("/account/edit/")
@@ -486,20 +496,64 @@ class AchievementTests(TestCase):
     def stats(self):
         return achievements.evaluate(self.user)[1]
 
+    def test_perfect_month_needs_every_daily_of_a_calendar_month(self):
+        today = timezone.now().date()
+        last_month_end = today.replace(day=1) - datetime.timedelta(days=1)
+        first = (today - last_month_end).days  # days ago of last month's final day
+        for day in range(first, first + last_month_end.day):
+            past_game(self.user, "daily", day=day)
+        self.assertEqual(self.stats()["perfect_month"], 1)
+        self.assertIn(("perfect_month", "gold"), self.earned())
+        Game.objects.filter(user=self.user, date=last_month_end).delete()  # one day missed
+        self.assertNotIn(("perfect_month", "gold"), self.earned())
+
+    def test_reign_counts_days_at_number_one(self):
+        rival = User.objects.create_user("rival", password=PASSWORD)
+        guest = User.objects.get_or_create(username="Anonymous")[0]
+        past_game(self.user, "easy", tries=5, day=40)
+        past_game(guest, "easy", tries=1, day=35)  # guests never hold #1
+        past_game(rival, "easy", tries=3, day=10)  # takes #1 from player1 after 30 days
+        past_game(self.user, "easy", tries=4, day=5)  # not better than the rival's
+        past_game(self.user, "hard", tries=5, day=8)  # #1 on hard for 8 days
+        self.assertEqual(self.stats()["reign"], 38)
+        self.assertIn(("reign", "silver"), self.earned())
+        self.assertEqual(achievements.evaluate(rival)[1]["reign"], 10)
+
+    def test_achievement_page_shows_tiers_progress_and_unlocks(self):
+        past_game(self.user, "easy")  # Winner bronze
+        own = self.client.get("/user/player1/achievements/wins/")
+        self.assertContains(own, achievements.ABOUT["wins"])
+        self.assertContains(own, "✓ Earned")
+        self.assertContains(own, "1 / 100")  # progress to silver
+        self.assertContains(own, "Dragon")  # Winner gold unlocks the dragon pet
+        other = Client().get("/user/player1/achievements/wins/")
+        self.assertContains(other, "✓ Earned")
+        self.assertNotContains(other, "1 / 100")  # progress is only on your own page
+        self.assertEqual(self.client.get("/user/player1/achievements/nope/").status_code, 404)
+        self.assertContains(self.client.get("/user/player1/achievements/"), "/user/player1/achievements/wins/")
+        self.assertEqual(set(achievements.ABOUT), set(achievements.FAMILY))
+
+    def test_mythic_tier_draws_and_shows(self):
+        found = {("unbeaten", tier): None for tier in achievements.TIERS}
+        with mock.patch.object(achievements, "evaluate", return_value=(found, {})):
+            page = self.client.get("/user/player1/").content.decode()
+        self.assertIn('class="nb nb-mythic"', page)
+        self.assertIn("nb-text-mythic", page)
+
     def test_families_are_well_formed(self):
         codes = [f[0] for f in achievements.FAMILIES]
         self.assertEqual(len(codes), len(set(codes)))
-        for code, icon, name, what, thresholds in achievements.FAMILIES:
+        for code, name, what, thresholds in achievements.FAMILIES:
             with self.subTest(code=code):
-                self.assertEqual(len(thresholds), 4)
+                self.assertEqual(len(thresholds), len(achievements.TIERS))
                 values = [t for t in thresholds if t is not None]
                 self.assertTrue(values)
                 order = sorted(values, reverse=code in achievements.LOWER_IS_BETTER)
                 self.assertEqual(values, order)  # higher tiers are harder
                 self.assertLessEqual(len(code), 30)
-        tiers = [t for f in achievements.FAMILIES for t in f[4] if t is not None]
-        easy = sum(f[4][0] is not None and f[4][0] <= 3 and f[0] not in achievements.LOWER_IS_BETTER for f in achievements.FAMILIES)
-        very_hard = sum(t is not None for f in achievements.FAMILIES for t in f[4][2:])
+        tiers = [t for f in achievements.FAMILIES for t in f[3] if t is not None]
+        easy = sum(f[3][0] is not None and f[3][0] <= 3 and f[0] not in achievements.LOWER_IS_BETTER for f in achievements.FAMILIES)
+        very_hard = sum(t is not None for f in achievements.FAMILIES for t in f[3][2:])
         self.assertGreater(very_hard, easy * 3)  # most badges are hard
         self.assertGreater(len(tiers), 80)
 
@@ -575,14 +629,35 @@ class AchievementTests(TestCase):
         self.assertIn(("lightning", "silver"), shown)
         self.assertNotIn(("lightning", "bronze"), shown)
 
-    def test_progress_only_on_own_profile(self):
+    def test_progress_only_on_own_page(self):
         past_game(self.user)
-        own = self.client.get("/user/player1/")
-        self.assertContains(own, "All achievements and your progress")
-        self.assertContains(own, "1 / 100")  # Winner: 1 win, silver at 100
+        own = self.client.get("/user/player1/achievements/")
+        self.assertContains(own, "1 / 100 for silver")  # Winner: 1 win, silver at 100
+        self.assertContains(own, 'class="nb nb-bronze"')  # earned, in colour
+        self.assertContains(own, "nb-locked", count=len(achievements.FAMILIES) - 1)  # the rest greyed
+        other = Client().get("/user/player1/achievements/")
+        self.assertNotContains(other, "for silver")
+        self.assertContains(other, "Winner")
+        self.assertNotContains(other, "nb-locked")  # others see only what was earned
+        self.assertNotContains(other, "Lightning")
         logged_in_client("other")
-        self.assertNotContains(self.client.get("/user/other/"), "All achievements and your progress")
         self.assertContains(self.client.get("/user/other/"), "No achievements yet")
+        self.assertContains(self.client.get("/user/other/"), "/user/other/achievements/")  # See all
+
+    def test_profile_shows_the_hardest(self):
+        found = {(code, "bronze"): None for code, _, _, t in achievements.FAMILIES if t[0] is not None}
+        found[("flawless", "silver")] = None
+        with mock.patch.object(achievements, "evaluate", return_value=(found, {})):
+            page = self.client.get("/user/player1/").content.decode()
+        self.assertEqual(page.count('class="nb-tile"'), 12)  # CSS shows as many as fit in one row
+        self.assertLess(page.index("Flawless"), page.index("Lightning"))  # silver before bronze
+
+    def test_every_badge_draws_valid_svg(self):
+        from xml.etree import ElementTree
+        for code, *_ in achievements.FAMILIES:
+            for tier in achievements.TIERS:
+                with self.subTest(code=code, tier=tier):
+                    ElementTree.fromstring(str(badge_art.svg(code, tier)))
 
     def test_win_shows_toast_and_saves_badges(self):
         response = win(self.client, start_game(self.client, "easy"))
@@ -669,7 +744,7 @@ class AvatarTests(TestCase):
                     ElementTree.fromstring(str(avatars.svg({**avatars.DEFAULT, slot: key}, 64)))  # well-formed XML
 
     def test_every_premium_part_needs_a_real_badge(self):
-        tiers = {(f[0], t) for f in achievements.FAMILIES for t, v in zip(achievements.TIERS, f[4]) if v is not None}
+        tiers = {(f[0], t) for f in achievements.FAMILIES for t, v in zip(achievements.TIERS, f[3]) if v is not None}
         premium = [o[2] for options in avatars.PARTS.values() for o in options.values() if o[2]]
         self.assertGreaterEqual(len(premium), 10)
         for badge in premium:
@@ -686,13 +761,14 @@ class AvatarTests(TestCase):
         self.assertNotContains(self.client.get("/user/other/"), "Create your avatar")
 
     def test_create_and_show_everywhere(self):
-        response = self.save(hair="spiky", hair_color="pink", eyes="happy", extra="glasses")
+        response = self.save(hair="spiky", hair_color="pink", eyes="happy", glasses="round")
         self.assertRedirects(response, "/user/player1/", fetch_redirect_response=False)
         self.assertEqual(Avatar.objects.get(user=self.user).parts["hair"], "spiky")
         profile = self.client.get("/user/player1/")
-        self.assertContains(profile, '<svg class="avatar" width="96"')
+        self.assertContains(profile, '<svg class="avatar" width="80"')
         self.assertContains(profile, "Edit avatar")
-        self.assertContains(profile, '<svg class="avatar" width="22"')  # navbar
+        self.assertContains(profile, '<svg class="avatar" width="24"')  # header menu
+        self.assertContains(profile, '<svg class="avatar" width="30"')  # header on phones
         game = start_game(self.client, "easy")
         self.assertContains(win(self.client, game), '<svg class="avatar" width="18"')  # game stats
         self.assertContains(self.client.get(f"/games/easy/{game.pk}/"), '<svg class="avatar" width="18"')
@@ -711,31 +787,42 @@ class AvatarTests(TestCase):
         self.assertEqual(Avatar.objects.count(), 1)
 
     def test_editor_marks_locked_parts(self):
-        page = self.client.get("/account/avatar/")
-        self.assertContains(page, '<option value="crown" disabled>', html=False)
-        self.assertContains(page, "🔒 Podium (gold)")
+        page = self.client.get("/account/avatar/?tab=hat")
+        self.assertContains(page, 'name="hat" value="crown" disabled>', html=False)
+        self.assertContains(page, "🔒 Podium gold")
 
     def test_locked_part_cannot_be_saved(self):
-        self.assertEqual(self.save(extra="crown").status_code, 400)
+        self.assertEqual(self.save(hat="crown").status_code, 400)
         self.assertFalse(Avatar.objects.exists())
 
     def test_badge_unlocks_its_part(self):
         win(self.client, start_game(self.client, "easy"))  # #1 on the board: Podium gold
-        page = self.client.get("/account/avatar/")
-        self.assertContains(page, '<option value="crown">', html=False)
-        self.assertEqual(self.save(extra="crown").status_code, 302)
+        page = self.client.get("/account/avatar/?tab=hat")
+        self.assertContains(page, 'name="hat" value="crown">', html=False)
+        self.assertEqual(self.save(hat="crown").status_code, 302)
 
     def test_unknown_values_are_rejected(self):
         for slot, value in [("hair", "mullet"), ("background", "#000"), ("skin", '"><script>alert(1)</script>')]:
             with self.subTest(slot=slot):
                 self.assertEqual(self.save(**{slot: value}).status_code, 400)
+        self.assertEqual(self.save(hair="buzz", eyes="#ffffff").status_code, 400)  # colours only in colour slots
         self.assertFalse(Avatar.objects.exists())
+
+    def test_custom_colours(self):
+        self.assertEqual(self.save(hair_color="#12AB9F", skin="#7fff00").status_code, 302)
+        parts = Avatar.objects.get(user=self.user).parts
+        self.assertEqual((parts["hair_color"], parts["skin"]), ("#12ab9f", "#7fff00"))
+        self.assertContains(self.client.get("/user/player1/"), 'fill="#12ab9f"')
+        page = self.client.get("/account/avatar/")
+        self.assertContains(page, 'name="hair_color" value="#12ab9f" checked', html=False)  # the custom swatch
 
     def test_preview(self):
         response = self.client.get("/account/avatar/preview/", {**avatars.DEFAULT, "hair": "long"})
-        self.assertContains(response, '<svg class="avatar" width="160"')
+        self.assertContains(response, '<svg class="avatar" width="140"')
+        self.assertContains(response, 'hx-swap-oob="true"')  # the big preview, plus every tile redrawn
         self.assertEqual(self.client.get("/account/avatar/preview/", {"hair": "<x>"}).status_code, 400)
-        self.assertEqual(self.client.get("/account/avatar/preview/", {"extra": "crown"}).status_code, 200)  # preview locked parts
+        self.assertEqual(self.client.get("/account/avatar/preview/", {"hat": "crown"}).status_code, 200)  # preview locked parts
+        self.assertEqual(Client().get("/account/avatar/preview/").status_code, 302)
 
     def test_editor_needs_login(self):
         self.assertEqual(Client().get("/account/avatar/").status_code, 302)
@@ -744,6 +831,37 @@ class AvatarTests(TestCase):
 
     def test_preview_form_keeps_csrf_token_out_of_the_url(self):
         self.assertContains(self.client.get("/account/avatar/"), 'hx-params="not csrfmiddlewaretoken"')
+
+    def test_editor_draws_only_the_open_tab_and_keeps_the_rest(self):
+        self.save(hat="cowboy", pet="panda")
+        page = self.client.get("/account/avatar/preview/", {**Avatar.objects.get(user=self.user).parts, "tab": "pet"})
+        self.assertContains(page, 'name="pet" value="panda" checked', html=False)
+        self.assertNotContains(page, 'type="radio" name="hat"')
+        self.assertContains(page, '<input type="hidden" name="hat" value="cowboy">', html=False)
+
+    def test_randomize_uses_only_unlocked_parts(self):
+        for _ in range(30):
+            parts = avatars.randomize(set())
+            self.assertEqual(avatars.clean(parts, set()), parts)  # every part real and free
+        page = self.client.get("/account/avatar/preview/", {"random": 1, "tab": "hat"})
+        self.assertContains(page, 'hx-swap-oob="true"')
+        self.assertContains(page, '<input type="hidden" name="pet"', html=False)  # the whole look rides along to Save
+
+    def test_mouth_lines_stay_visible_on_dark_skin(self):
+        light = str(avatars.svg({**avatars.DEFAULT, "mouth": "soft", "skin": "tone1"}, 64))
+        dark = str(avatars.svg({**avatars.DEFAULT, "mouth": "soft", "skin": "tone12"}, 64))
+        self.assertIn('stroke="#1b0f0a"', light)
+        self.assertIn('stroke="#f1b0a4"', dark)
+        self.assertNotIn("__", dark)  # every placeholder filled
+
+    def test_leaderboard_names_line_up(self):
+        client = logged_in_client("avatar1")
+        client.post("/account/avatar/", avatars.DEFAULT)
+        win(client, start_game(client, "easy"))
+        win(self.client, start_game(self.client, "easy"))  # player1 has no avatar
+        board = self.client.get("/leaderboard/?game_mode=easy").content.decode()
+        self.assertEqual(board.count('<td class="lb-avatar">'), 2)  # every row has the avatar cell, filled or empty
+        self.assertIn('<td class="lb-avatar"></td>', board)
 
     def test_leaderboard_query_count_does_not_grow_with_rows(self):
         for name in ["avatar1", "avatar2", "avatar3"]:
@@ -757,6 +875,131 @@ class AvatarTests(TestCase):
         self.assertEqual(page.content.decode().count('<svg class="avatar" width="24"'), 3)
         avatar_queries = [q["sql"] for q in queries if "play_avatar" in q["sql"]]
         self.assertEqual(len(avatar_queries), 2)  # the board (joined) and the navbar, not one per row
+
+
+class SocialTests(TestCase):
+    def setUp(self):
+        self.alice = logged_in_client("alice")
+        self.bob = logged_in_client("bobby")
+
+    def follow(self, client, username):
+        return client.post(f"/user/{username}/follow/")
+
+    def test_follow_and_unfollow(self):
+        response = self.follow(self.alice, "bobby")
+        self.assertRedirects(response, "/user/bobby/", fetch_redirect_response=False)
+        self.assertTrue(Follow.objects.filter(follower__username="alice", following__username="bobby").exists())
+        page = self.alice.get("/user/bobby/")
+        self.assertContains(page, "Unfollow")
+        self.assertContains(page, "<b>1</b> follower<")
+        self.follow(self.alice, "bobby")
+        self.assertFalse(Follow.objects.exists())
+        self.assertContains(self.alice.get("/user/bobby/"), "<b>0</b> followers")
+
+    def test_follow_back_makes_friends(self):
+        self.follow(self.alice, "bobby")
+        self.assertContains(self.bob.get("/user/alice/"), "Follow back")
+        self.assertContains(self.bob.get("/user/alice/"), "Follows you")
+        self.follow(self.bob, "alice")
+        self.assertContains(self.bob.get("/user/alice/"), "🤝 Friends")
+        self.assertEqual(friend_ids(User.objects.get(username="alice")), {User.objects.get(username="bobby").pk})
+        self.assertContains(self.alice.get("/user/alice/followers/"), "🤝 Friends")
+
+    def test_cannot_follow_yourself_guests_or_the_guest_account(self):
+        self.assertEqual(self.follow(self.alice, "alice").status_code, 400)
+        start_game(Client(), "easy")  # creates the shared guest account
+        self.assertEqual(self.follow(self.alice, "Anonymous").status_code, 400)
+        self.assertEqual(self.follow(Client(), "alice").status_code, 302)  # to login
+        self.assertEqual(self.follow(self.alice, "nobody").status_code, 404)
+        self.assertEqual(self.alice.get("/user/bobby/follow/").status_code, 405)
+        self.assertFalse(Follow.objects.exists())
+        self.assertNotContains(self.alice.get("/user/alice/"), ">Follow<")
+
+    def test_remove_a_follower(self):
+        self.follow(self.bob, "alice")
+        page = self.alice.get("/user/alice/followers/")
+        self.assertContains(page, "bobby")
+        self.assertContains(page, "Remove")
+        self.assertNotContains(self.bob.get("/user/alice/followers/"), "Remove")  # only the owner can
+        self.alice.post("/user/bobby/remove_follower/")
+        self.assertFalse(Follow.objects.exists())
+
+    def test_removing_only_touches_your_own_followers(self):
+        carol = logged_in_client("carol")
+        self.follow(self.bob, "carol")
+        self.alice.post("/user/bobby/remove_follower/")
+        self.assertTrue(Follow.objects.filter(following__username="carol").exists())
+
+    def test_lists(self):
+        self.follow(self.alice, "bobby")
+        self.assertContains(self.bob.get("/user/alice/following/"), "bobby")
+        self.assertContains(Client().get("/user/bobby/followers/"), "alice")  # public
+        self.assertContains(Client().get("/user/alice/followers/"), "No followers yet.")
+        self.assertEqual(Client().get("/user/nobody/followers/").status_code, 404)
+
+    def test_new_follower_marker_until_seen(self):
+        self.follow(self.alice, "bobby")
+        self.assertContains(self.bob.get("/play/"), "🔔 1")
+        self.assertNotContains(self.alice.get("/play/"), "🔔")
+        self.bob.get("/user/bobby/followers/")
+        self.assertNotContains(self.bob.get("/play/"), "🔔")
+        self.alice.get("/user/bobby/followers/")  # someone else looking doesn't mark it seen
+        self.follow(logged_in_client("carol"), "bobby")
+        self.alice.get("/user/bobby/followers/")
+        self.assertContains(self.bob.get("/play/"), "🔔 1")
+
+    def test_friends_leaderboard(self):
+        carol = logged_in_client("carol")
+        for client in [self.alice, self.bob, carol]:
+            win(client, start_game(client, "easy"))
+        self.follow(self.alice, "bobby")
+        self.follow(self.bob, "alice")
+        self.follow(self.alice, "carol")  # carol doesn't follow back: not a friend
+        page = self.alice.get("/leaderboard/?game_mode=easy&friends=1")
+        names = [lb.user.username for lb in page.context["top_games"]]
+        self.assertEqual(sorted(names), ["alice", "bobby"])
+        self.assertContains(page, "<b>Friends</b>", html=False)
+        everyone = self.alice.get("/leaderboard/?game_mode=easy")
+        self.assertEqual(len(everyone.context["top_games"]), 3)
+        self.assertEqual(len(Client().get("/leaderboard/?game_mode=easy&friends=1").context["top_games"]), 3)  # guests: everyone
+
+    def test_feed(self):
+        self.assertContains(self.alice.get("/feed/"), "Follow players")
+        self.follow(self.alice, "bobby")
+        won = start_game(self.bob, "easy")
+        win(self.bob, won)
+        lost = start_game(self.bob, "medium")
+        self.bob.post(f"/games/medium/{lost.pk}/forfeit/")
+        mine = start_game(self.alice, "hard")
+        win(self.alice, mine)
+        feed = self.alice.get("/feed/")
+        self.assertContains(feed, f"/games/easy/{won.pk}/")
+        self.assertContains(feed, "Game forfeited")
+        self.assertContains(feed, "earned")  # bobby's first-win badges
+        self.assertNotContains(feed, f"/games/hard/{mine.pk}/")  # not your own games
+        self.assertEqual(Client().get("/feed/").status_code, 302)
+
+    def test_feed_skips_old_games_and_old_badges(self):
+        self.follow(self.alice, "bobby")
+        bob = User.objects.get(username="bobby")
+        for _ in range(3):
+            past_game(bob, day=30)
+        win(self.bob, start_game(self.bob, "easy"))  # saves the old Winner badge now, quietly
+        feed = self.alice.get("/feed/").content.decode()
+        self.assertNotIn("Winner", feed)
+        self.assertEqual(feed.count("won <a"), 1)
+
+    def test_popular_badge(self):
+        for name in ["fan1", "fan2", "fan3"]:
+            self.follow(logged_in_client(name), "alice")
+        found, stats = achievements.evaluate(User.objects.get(username="alice"))
+        self.assertEqual(stats["popular"], 3)
+        self.assertIn(("popular", "bronze"), found)
+
+    def test_deleting_an_account_removes_its_follows(self):
+        self.follow(self.alice, "bobby")
+        User.objects.get(username="alice").delete()
+        self.assertFalse(Follow.objects.exists())
 
 
 class Reveal2DTests(TestCase):
@@ -1131,12 +1374,96 @@ class FrontEndFixTests(TestCase):
 class ThemeTests(TestCase):
     def test_theme_is_switched_in_the_browser(self):
         page = self.client.get("/").content.decode()
-        self.assertIn('document.cookie = "dark_mode=dark; path=/"', page)
+        self.assertIn("document.cookie = 'dark_mode=' + (this.checked ? 'dark' : 'light')", page)
+        self.assertNotIn('id="nb-dark" checked', page)  # light by default: the switch is off
         self.assertEqual(self.client.get("/switch_theme/").status_code, 404)  # old unused server route
 
     def test_theme_cookie_sets_page_theme(self):
         self.client.cookies["dark_mode"] = "dark"
-        self.assertContains(self.client.get("/"), 'data-bs-theme="dark"')
+        page = self.client.get("/")
+        self.assertContains(page, 'data-bs-theme="dark"')
+        self.assertContains(page, 'id="nb-dark" checked')
+
+    def test_colour_blind_cookie_marks_the_page(self):
+        self.assertContains(self.client.get("/"), '<html lang="en" data-bs-theme="light">')
+        self.client.cookies["colour_blind"] = "1"
+        page = self.client.get("/")
+        self.assertContains(page, '<html lang="en" data-bs-theme="light" data-cb>')
+        self.assertContains(page, 'id="nb-cb" checked')
+
+
+# ---------- share, monthly board, stats ----------
+
+class ShareTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+
+    def share_text(self, game):
+        page = self.client.get(f"/games/{game.game_mode}/{game.pk}/").content.decode()
+        found = re.search(r'data-share="([^"]*)"', page)
+        return found and found.group(1)
+
+    def test_finished_game_shares_an_emoji_grid(self):
+        game = start_game(self.client, "easy")
+        n = game.number
+        self.assertIsNone(self.share_text(game))  # not before the end
+        guess(self.client, game, n[1] + n[0] + n[2] + digits_not_in(n, 1))  # orange, orange, green, grey
+        response = win(self.client, game)
+        self.assertContains(response, "📋 Share")
+        text = self.share_text(Game.objects.get(pk=game.pk))
+        self.assertTrue(text.startswith("Numble easy 2/7 ⏲️ "))
+        self.assertIn("\n🟧🟧🟩⬜\n🟩🟩🟩🟩\nhttps://numble.one", text)
+
+    def test_blind_shares_counts_and_2d_shares_both_numbers(self):
+        blind = start_game(self.client, "blind")
+        win(self.client, blind)
+        self.assertIn("Numble blind 1/12", self.share_text(Game.objects.get(pk=blind.pk)))
+        self.assertIn("🟩 4  🟧 0", self.share_text(Game.objects.get(pk=blind.pk)))
+        board = start_game(self.client, "2d")
+        win(self.client, board)
+        self.assertIn("🟩🟩🟩🟩  🟩🟩🟩🟩", self.share_text(Game.objects.get(pk=board.pk)))
+
+    def test_lost_game_scores_x_and_others_cannot_share_it(self):
+        game = start_game(self.client, "easy")
+        self.client.post(f"/games/easy/{game.pk}/forfeit/")
+        self.assertIn("Numble easy X/7", self.share_text(game))
+        self.client = logged_in_client("viewer")
+        self.assertIsNone(self.share_text(game))
+
+
+class MonthBoardTests(TestCase):
+    def test_this_month_shows_each_players_best_win_since_the_first(self):
+        first = timezone.now().date().replace(day=1)
+        alice, bob = User.objects.create_user("alice"), User.objects.create_user("bob")
+        for user, tries, date in [(alice, 5, first), (alice, 3, first), (bob, 1, first - datetime.timedelta(days=1))]:
+            game = past_game(user, tries=tries)
+            Game.objects.filter(pk=game.pk).update(date=date)
+        Leaderboard.objects.create_leaderboard_item(Game.objects.get(user=bob), bob, "easy", 1)
+
+        page = self.client.get("/leaderboard/?game_mode=easy&period=month").content.decode()
+        self.assertEqual(page.count(">alice</a>"), 1)  # once, with the best game
+        self.assertNotIn(">bob</a>", page)  # last month
+        self.assertIn("<b>This month</b>", page)
+        self.assertIn(">bob</a>", self.client.get("/leaderboard/?game_mode=easy").content.decode())  # all time
+        self.assertContains(self.client.get("/leaderboard/?game_mode=hard&period=month"), "No wins yet this month")
+
+
+class StatsPageTests(TestCase):
+    def test_stats_per_mode_tries_and_dailies(self):
+        user = User.objects.create_user("player1")
+        past_game(user, tries=2, seconds=50)
+        past_game(user, tries=2, seconds=30)
+        past_game(user, tries=4)
+        past_game(user, won=False, tries=7)
+        past_game(user, mode="daily", tries=3, day=1)
+        page = self.client.get("/user/player1/stats/").content.decode()
+        self.assertIn("<td>4</td>\n                    <td>3</td>\n                    <td>75%</td>", page)  # easy
+        self.assertIn("2 🎯 · 30s", page)  # best easy game: fewest tries, then fastest
+        self.assertIn('<a href="?mode=easy#spread" class="active">', page)  # the mode with the most wins
+        self.assertIn('style="width: max(100%, 1.8rem)">2</b>', page)  # two wins in 2 tries
+        self.assertIn(": won", page)  # yesterday's daily on the calendar
+        self.assertIn('class="active">daily', self.client.get("/user/player1/stats/?mode=daily").content.decode())
+        self.assertContains(self.client.get("/user/nobody/stats/"), "", status_code=404)
 
 
 # ---------- logging ----------

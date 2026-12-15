@@ -1,0 +1,22 @@
+<script>
+    // Arrow keys move between the answer cells, the same in every mode: left/right along the number,
+    // up/down along 2D mode's down number (turning the corner at the cell the two numbers share).
+    // With a single row, up/down move along it too. They stop at the ends; outside the cells they do nothing new.
+    document.addEventListener('keydown', function (event) {
+        var step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1}[event.key];
+        var across = Array.from(document.querySelectorAll('input[name^="input_cell"]:not([name^="input_cell2_"])'));
+        if (!step || !across.length) return;
+        var pivot = {{ game.pivot|default_if_none:"null" }};
+        var down = across;
+        if (pivot !== null) {
+            down = Array.from(document.querySelectorAll('input[name^="input_cell2_"]'));
+            down.splice(pivot, 0, across[pivot]);
+        }
+        var line = event.key === 'ArrowLeft' || event.key === 'ArrowRight' ? across : down;
+        var i = line.indexOf(document.activeElement);
+        if (i < 0 && across.concat(down).indexOf(document.activeElement) < 0) return;
+        event.preventDefault();
+        var next = i < 0 ? across[pivot] : line[Math.min(Math.max(i + step, 0), line.length - 1)];
+        next.focus();
+    });
+</script>

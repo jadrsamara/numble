@@ -1,0 +1,31 @@
+{% extends "./base.html" %}
+{% block content %}
+{% load custom_template_tags %}
+
+<title>Numble - {{ profile_user.username }} - {% if followers %}followers{% else %}following{% endif %}</title>
+
+<br>
+<div class="container" style="max-width: 520px;">
+    <h2><a href="{% url 'play:user_profile' profile_user.username %}">{{ profile_user.username }}</a>
+        · {% if followers %}Followers{% else %}Following{% endif %}</h2>
+    <p>
+        {% if followers %}<a href="{% url 'play:following_view' profile_user.username %}">See following</a>
+        {% else %}<a href="{% url 'play:followers_view' profile_user.username %}">See followers</a>{% endif %}
+    </p>
+    {% for person in people %}
+    <div class="person-row">
+        <a href="{% url 'play:user_profile' person.username %}">{% avatar person 32 "👤" %} {{ person.username }}</a>
+        {% if person.pk in friends %}<span class="friend-tag">🤝 Friends</span>{% endif %}
+        {% if followers and request.user == profile_user %}
+        <form method="post" action="{% url 'play:remove_follower_view' person.username %}" class="ms-auto">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-outline-secondary">Remove</button>
+        </form>
+        {% endif %}
+    </div>
+    {% empty %}
+    <p>{% if followers %}No followers yet.{% else %}Not following anyone yet.{% endif %}</p>
+    {% endfor %}
+</div>
+
+{% endblock %}

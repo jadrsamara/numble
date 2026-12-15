@@ -1,8 +1,8 @@
 from django import template
 import newrelic.agent
 
-from .. models import Game, current_streak, dailies_won
-from .. import avatars
+from .. models import Follow, Game, current_streak, dailies_won
+from .. import avatars, badge_art
 
 register = template.Library()
 
@@ -185,5 +185,39 @@ def convert_to_readable_time(time):
 
 
 @register.simple_tag
+def share_text(game):
+    """What the Share button copies: one emoji row per try, like Wordle (blind mode: the counts)."""
+    from ..views import GAME_TRIES_LIMIT
+
+    def row(number, guess):
+        return ''.join('🟩' if g == n else '🟧' if g in number else '⬜' for g, n in zip(guess, number))
+
+    lines = []
+    for i in range(1, game.number_of_tries + 1):
+        guess = game.tries[f"try{i}"]
+        if game.game_mode == 'blind':
+            correct = sum(g == n for g, n in zip(guess, game.number))
+            lines.append(f"🟩 {correct}  🟧 {sum(g in game.number for g in guess) - correct}")
+        elif game.game_mode == '2d':
+            lines.append(row(game.number, guess) + '  ' + row(game.number2, game.tries2[f"try{i}"]))
+        else:
+            lines.append(row(game.number, guess))
+    score = game.number_of_tries if game.game_won else 'X'
+    day = f" {game.date:%b} {game.date.day}" if game.game_mode == 'daily' else ''
+    head = f"Numble {game.game_mode}{day} {score}/{GAME_TRIES_LIMIT[game.game_mode]} ⏲️ {convert_to_readable_time(game.duration)}"
+    return '\n'.join([head, *lines, 'https://numble.one'])
+
+
+@register.simple_tag
 def avatar(user, size=24, fallback=""):
     return avatars.of(user, size, fallback)
+
+
+@register.simple_tag
+def badge_svg(code, tier, size=56, locked=False):
+    return badge_art.svg(code, tier, size, locked)
+
+
+@register.simple_tag
+def new_followers(user):
+    return Follow.objects.filter(following=user, seen=False).count()

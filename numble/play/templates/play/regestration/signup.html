@@ -5,7 +5,7 @@
 
 <br><br>
 
-<div class="container" style="width: 400px;">
+<div class="container" style="max-width: 400px;">
     <form action="{% url 'play:signup_done_view' %}" method="post">
         {% csrf_token %}
         <fieldset>
@@ -19,22 +19,22 @@
                     <input class="form-control" type="text" placeholder="Enter First Name" name="firstname" id="firstname" required>
                 </div>
 
-                <div class="form-row">
+                <div class="mb-3">
                     <label class="form-label" for="lastname"><b>Last Name</b></label>
                     <input class="form-control" type="text" placeholder="Enter Last Name" name="lastname" id="lastname" required>
                 </div>
 
-                <div class="form-row">
+                <div class="mb-3">
                     <label class="form-label" for="username"><b>Username</b></label>
                     <input class="form-control" type="text" placeholder="Enter Username" name="username" id="username" required>
                 </div>
 
-                <div class="form-row">
+                <div class="mb-3">
                     <label class="form-label" for="email"><b>Email</b></label>
                     <input class="form-control" type="email" placeholder="Enter Email" name="email" id="email" required>
                 </div>
 
-                <div class="form-row">
+                <div class="mb-3">
                     <label class="form-label" for="password"><b>Password</b></label>
                     <input class="form-control" type="password" placeholder="Enter Password" id="password" name="password"
                         pattern=".{8,}"

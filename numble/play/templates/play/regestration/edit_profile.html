@@ -14,6 +14,7 @@
             </legend>
 
             <div class="form-container">
+                <h5 class="form-section">Name</h5>
                 <div class="mb-3">
                     <label class="form-label" for="firstname"><b>First Name</b></label>
                     <input class="form-control" type="text" name="firstname" id="firstname" maxlength="150"
@@ -26,14 +27,14 @@
                         value="{{ request.POST.lastname|default:request.user.last_name }}">
                 </div>
 
+                <h5 class="form-section">Email</h5>
                 <div class="form-row">
-                    <label class="form-label" for="email"><b>Email</b></label>
-                    <input class="form-control" type="email" name="email" id="email" maxlength="50" required
+                    <input class="form-control" type="email" name="email" id="email" maxlength="50" required aria-label="Email"
                         value="{{ request.POST.email|default:request.user.email }}">
                 </div>
 
-                <div class="dropdown-divider"></div>
-                <p>To change your password, enter your current one too. Leave both empty to keep it.</p>
+                <h5 class="form-section">Change password</h5>
+                <p class="form-hint">Optional. Fill in both to change it; leave both empty to keep your current password.</p>
 
                 <div class="form-row">
                     <label class="form-label" for="current_password"><b>Current Password</b></label>

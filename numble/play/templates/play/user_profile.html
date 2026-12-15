@@ -9,30 +9,30 @@
     <br>
 
     <div class="card-group">
-        <div class="card mb-3 border user_card">
-            <div class="row no_card_flex_wrap">
-                <div class="col" style="text-align: right;">
-                    {% avatar profile_user 96 as profile_avatar %}
-                    {% if profile_avatar %}
-                    <span class="profile-avatar">{{ profile_avatar }}</span>
-                    {% else %}
-                    <span style="font-size: 220%; line-height: 400%;">{{ profile_initials }}</span>
-                    {% endif %}
-                </div>
-                <div class="col">
-                    <div class="card-body">
-                        <h5 class="card-title">{{ profile_user.username }}</h5>
-                        <p class="card-text">{{ profile_user.first_name }} {{ profile_user.last_name }}</p>
-                        {% if profile_user == request.user %}
-                        <a href="{% url 'play:edit_profile_view' %}" class="btn btn-sm btn-info" style="color: aliceblue;">Edit Profile</a>
-                        <a href="{% url 'play:avatar_view' %}" class="btn btn-sm btn-info" style="color: aliceblue;">{% if profile_avatar %}Edit avatar{% else %}Create your avatar{% endif %}</a>
-                        {% endif %}
-                        {% if profile_user != request.user %}
-                        <a href="#" class="btn btn-sm btn-info" style="color: aliceblue;">{{ is_friend }}</a>
-                        {% endif %}
-                        <br>
+        <div class="card mb-3 border user_card profile-card">
+            <div class="profile-head">
+                {% avatar profile_user 80 as profile_avatar %}
+                {% if profile_avatar %}{{ profile_avatar }}{% else %}<span class="profile-initials">{{ profile_initials }}</span>{% endif %}
+                <div class="profile-id">
+                    <h5 class="profile-name">{{ profile_user.username }}</h5>
+                    <div>{{ profile_user.first_name }} {{ profile_user.last_name }}</div>
+                    <div class="profile-counts">
+                        <a href="{% url 'play:followers_view' profile_user.username %}"><b>{{ followers_count }}</b> follower{{ followers_count|pluralize }}</a>
+                        <a href="{% url 'play:following_view' profile_user.username %}"><b>{{ following_count }}</b> following</a>
                     </div>
                 </div>
+            </div>
+            <div class="profile-actions">
+                {% if profile_user == request.user %}
+                <a href="{% url 'play:edit_profile_view' %}" class="btn btn-sm btn-info">Edit profile</a>
+                <a href="{% url 'play:avatar_view' %}" class="btn btn-sm btn-info">{% if profile_avatar %}Edit avatar{% else %}Create your avatar{% endif %}</a>
+                {% elif profile_user.username != 'Anonymous' %}
+                <form method="post" action="{% url 'play:follow_view' profile_user.username %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-info">{% if is_following %}Unfollow{% elif follows_you %}Follow back{% else %}Follow{% endif %}</button>
+                </form>
+                {% if is_following and follows_you %}<span class="friend-tag">🤝 Friends</span>{% elif follows_you %}<span class="friend-tag">Follows you</span>{% endif %}
+                {% endif %}
             </div>
         </div>
         <div class="card text-center mb-3 border user_stats_card">
@@ -64,27 +64,18 @@
         </div>
     </div>
 
-    <h3>Achievements</h3>
+    <p class="text-end mb-2"><a href="{% url 'play:stats_view' profile_user.username %}">📊 All stats →</a></p>
+
+    <div class="section-head">
+        <h3>Achievements</h3>
+        <a href="{% url 'play:achievements_view' profile_user.username %}">See all →</a>
+    </div>
     {% if badges %}
     <div class="badge-list">
-        {% for badge in badges %}{% include "play/badge.html" %}{% endfor %}
+        {% for badge in badges %}<a href="{% url 'play:achievement_view' profile_user.username badge.code %}">{% include "play/badge.html" %}</a>{% endfor %}
     </div>
     {% else %}
     <h5>No achievements yet</h5>
-    {% endif %}
-    {% if badge_progress %}
-    <details class="badge-progress">
-        <summary>All achievements and your progress</summary>
-        <table class="table table-sm">
-            {% for row in badge_progress %}
-            <tr>
-                <td>{{ row.icon }} {{ row.name }}{% if row.tier %} <span class="tier-dot tier-{{ row.tier }}" title="{{ row.tier }}"></span>{% endif %}</td>
-                <td>{{ row.what }}</td>
-                <td>{% if row.next %}{{ row.value }} / {{ row.next }} <small>for {{ row.next_tier }}</small>{% else %}all tiers earned{% endif %}</td>
-            </tr>
-            {% endfor %}
-        </table>
-    </details>
     {% endif %}
     <br>
 

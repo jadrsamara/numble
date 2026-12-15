@@ -1,0 +1,32 @@
+{% extends "./base.html" %}
+{% block content %}
+{% load custom_template_tags %}
+
+<title>Numble - Feed</title>
+
+<br>
+<div class="container" style="max-width: 640px;">
+    <h2>Feed</h2>
+    <p><small>The last two weeks from the players you follow.</small></p>
+    {% for item in items %}
+    <div class="person-row">
+        <a href="{% url 'play:user_profile' item.user.username %}">{% avatar item.user 32 "👤" %} {{ item.user.username }}</a>
+        {% if item.badge %}
+        <span>earned {% include "play/badge.html" with badge=item.badge inline=True %}</span>
+        {% elif item.game.game_won %}
+        <span>won <a href="{% url 'play:game_by_id_view' item.game.game_mode item.game.pk %}">{{ item.game.game_mode }}</a> in {{ item.game.number_of_tries }} 🎯 · {{ item.game.duration|convert_to_readable_time }} ⏲️</span>
+        {% else %}
+        <span>lost <a href="{% url 'play:game_by_id_view' item.game.game_mode item.game.pk %}">{{ item.game.game_mode }}</a> ({{ item.game.lose_reason }})</span>
+        {% endif %}
+        <small class="ms-auto text-body-secondary" title="{{ item.when }}">{{ item.when|timesince }} ago</small>
+    </div>
+    {% empty %}
+    {% if follows_anyone %}
+    <p>Nothing in the last two weeks.</p>
+    {% else %}
+    <p>Follow players from their profile or the <a href="{% url 'play:leaderboard_view' %}">leaderboard</a> to see their games here.</p>
+    {% endif %}
+    {% endfor %}
+</div>
+
+{% endblock %}

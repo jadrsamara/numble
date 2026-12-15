@@ -1,77 +1,22 @@
 """
-Avatars: layered SVG drawn from a few named parts. Premium parts are unlocked only by achievements.
-Saved parts are checked against these lists, so only the fixed SVG below ever reaches a page.
+Avatars: layered SVG drawn from the parts in avatar_parts. Premium parts are unlocked only by achievements.
+Saved choices are option keys, or a #rrggbb colour for colour slots, so only that fixed SVG (and
+validated colours) ever reaches a page.
 """
-import math
+import itertools
+import random
+import re
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 from . import achievements
+from .avatar_parts import COLOR_SLOTS, FOCUS, GROUPS, PARTS
 
-
-def star(cx, cy, r):
-    points = [(cx + (r if i % 2 == 0 else r / 2.5) * math.sin(i * math.pi / 5),
-               cy - (r if i % 2 == 0 else r / 2.5) * math.cos(i * math.pi / 5)) for i in range(10)]
-    return '<polygon fill="#f1c40f" points="%s"/>' % " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-
-
-COLORS = {"blue": "#3f6fd8", "red": "#e74c3c", "green": "#27ae60", "orange": "#f39c12", "purple": "#8e44ad", "navy": "#34495e"}
-
-# slot -> option -> (label, value, badge needed or None). The first option is the default.
-PARTS = {
-    "background": {
-        **{name: (name.title(), color, None) for name, color in
-           {"sky": "#bfe3ff", "mint": "#c8f2dc", "peach": "#ffd9c2", "lilac": "#e3d5ff", "sand": "#f3e7c9", "slate": "#cfd8dc"}.items()},
-        "gold": ("Gold", "#f5c542", ("dailies", "gold")),
-        "galaxy": ("Galaxy", "#1b1340", ("collector", "legendary")),
-    },
-    "skin": {f"tone{i}": (f"Tone {i}", c, None) for i, c in
-             enumerate(["#f9dcc4", "#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#5c3a21"], start=1)},
-    "hair": {
-        "short": ("Short", '<path d="M18 25 Q18 11 32 11 Q46 11 46 25 Q44 17 32 17 Q20 17 18 25 Z"/>', None),
-        "long": ("Long", '<path d="M18 25 Q18 11 32 11 Q46 11 46 25 Q44 17 32 17 Q20 17 18 25 Z M18 25 Q15 40 20 47 L22 26 Z M46 25 Q49 40 44 47 L42 26 Z"/>', None),
-        "spiky": ("Spiky", '<path d="M18 24 L20 12 L25 18 L28 9 L32 16 L36 9 L39 18 L44 12 L46 24 Q40 16 32 16 Q24 16 18 24 Z"/>', None),
-        "bun": ("Bun", '<path d="M18 25 Q18 11 32 11 Q46 11 46 25 Q44 17 32 17 Q20 17 18 25 Z"/><circle cx="32" cy="9" r="6"/>', None),
-        "curly": ("Curly", "".join(f'<circle cx="{x}" cy="{y}" r="6"/>' for x, y in [(20, 21), (25, 15), (32, 13), (39, 15), (44, 21)]), None),
-        "bald": ("None", "", None),
-    },
-    "hair_color": {
-        **{name: (name.title(), color, None) for name, color in
-           {"black": "#2c1b10", "brown": "#6b4226", "blonde": "#e0b04a", "red": "#b5442b", "gray": "#9e9e9e", "pink": "#ff8fc8"}.items()},
-        "silver": ("Silver", "#dfe6ea", ("veteran", "silver")),
-        "fire": ("Fire", "#ff5a1f", ("on_fire", "silver")),
-    },
-    "eyes": {
-        "dots": ("Dots", '<circle cx="27" cy="27" r="1.8"/><circle cx="37" cy="27" r="1.8"/>', None),
-        "happy": ("Happy", '<path d="M25 28 Q27 25 29 28 M35 28 Q37 25 39 28" fill="none" stroke="#2b2b2b" stroke-width="1.5"/>', None),
-        "wink": ("Wink", '<circle cx="27" cy="27" r="1.8"/><path d="M35 27 H39" stroke="#2b2b2b" stroke-width="1.5"/>', None),
-        "sleepy": ("Sleepy", '<path d="M25 27 H29 M35 27 H39" stroke="#2b2b2b" stroke-width="1.5"/>', None),
-        "stars": ("Stars", star(27, 27, 3) + star(37, 27, 3), ("lucky", "gold")),
-    },
-    "top": {
-        "tshirt": ("T-shirt", "", None),
-        "hoodie": ("Hoodie", '<path d="M22 47 Q32 56 42 47" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2"/>', None),
-        "suit": ("Suit", '<path d="M27 46 L32 56 L37 46 Z" fill="#fff"/><path d="M31 48 H33 L34 58 L32 61 L30 58 Z" fill="#c0392b"/>', None),
-        "jersey": ("Jersey", '<path d="M20 50 V64 M44 50 V64" stroke="#fff" stroke-width="3"/>', ("all_rounder", "bronze")),
-        "cape": ("Cape", '<path d="M4 64 Q6 44 32 44 Q58 44 60 64 Z" fill="#c0392b"/>', ("marathon", "gold")),
-        "armor": ("Armor", '<path d="M14 56 H50 M18 51 H46" stroke="#f1c40f" stroke-width="2"/>', ("unbeaten", "gold")),
-    },
-    "top_color": {name: (name.title(), color, None) for name, color in COLORS.items()},
-    "extra": {
-        "none": ("None", "", None),
-        "glasses": ("Glasses", '<g fill="none" stroke="#333" stroke-width="1.5"><circle cx="27" cy="27" r="4"/><circle cx="37" cy="27" r="4"/><path d="M31 27 H33"/></g>', None),
-        "cap": ("Cap", '<path d="M17 22 Q18 10 32 10 Q46 10 47 22 Z" fill="#e74c3c"/><path d="M44 21 Q54 21 57 25 L44 23 Z" fill="#c0392b"/>', None),
-        "sunglasses": ("Sunglasses", '<g fill="#222"><rect x="22" y="24" width="9" height="6" rx="2"/><rect x="33" y="24" width="9" height="6" rx="2"/><rect x="30" y="25" width="4" height="1.5"/></g>', ("lightning", "bronze")),
-        "headphones": ("Headphones", '<path d="M17 28 Q17 8 32 8 Q47 8 47 28" fill="none" stroke="#333" stroke-width="3"/><rect x="14" y="23" width="6" height="11" rx="2" fill="#e74c3c"/><rect x="44" y="23" width="6" height="11" rx="2" fill="#e74c3c"/>', ("quick", "silver")),
-        "wizard": ("Wizard hat", '<path d="M18 17 L34 1 L46 17 Z" fill="#5b2c83"/><ellipse cx="32" cy="17" rx="16" ry="3" fill="#4a2370"/>' + star(33, 9, 2.5), ("blind_instinct", "silver")),
-        "halo": ("Halo", '<ellipse cx="32" cy="7" rx="11" ry="3" fill="none" stroke="#f1c40f" stroke-width="2.5"/>', ("flawless", "silver")),
-        "laurel": ("Laurel", '<path d="M19 31 Q14 16 26 10 M45 31 Q50 16 38 10" fill="none" stroke="#27ae60" stroke-width="3" stroke-dasharray="3 1.5"/>', ("on_fire", "gold")),
-        "crown": ("Crown", '<path d="M20 14 L22 4 L27 10 L32 2 L37 10 L42 4 L44 14 Z" fill="#f1c40f" stroke="#c69c00"/>', ("podium", "gold")),
-    },
-}
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
 DEFAULT = {slot: next(iter(options)) for slot, options in PARTS.items()}
+_ids = itertools.count()
 
 
 def clean(data, earned=None):
@@ -79,6 +24,9 @@ def clean(data, earned=None):
     parts = {}
     for slot, options in PARTS.items():
         choice = data.get(slot, DEFAULT[slot])
+        if slot in COLOR_SLOTS and HEX.fullmatch(choice or ""):
+            parts[slot] = choice.lower()
+            continue
         if choice not in options:
             return None
         badge = options[choice][2]
@@ -88,27 +36,79 @@ def clean(data, earned=None):
     return parts
 
 
-def svg(parts, size):
-    def value(slot):
-        options = PARTS[slot]
-        return options.get(parts.get(slot), options[DEFAULT[slot]])[1]
+def randomize(earned):
+    """A random look from the parts the player has unlocked; extras like hats are left off half the time."""
+    parts = {}
+    for slot, options in PARTS.items():
+        keys = [key for key, (_, _, badge) in options.items() if not badge or badge in earned]
+        parts[slot] = "none" if "none" in keys and random.random() < .5 else random.choice(keys)
+    return parts
 
-    skin, top = value("skin"), parts.get("top")
-    galaxy = parts.get("background") == "galaxy"
-    return mark_safe(
-        f'<svg class="avatar" width="{int(size)}" height="{int(size)}" viewBox="0 0 64 64" aria-hidden="true">'
-        f'<rect width="64" height="64" fill="{value("background")}"/>'
-        + ('<g fill="#fff"><circle cx="10" cy="12" r="1"/><circle cx="52" cy="9" r="1.3"/><circle cx="56" cy="36" r="1"/><circle cx="8" cy="40" r="1.2"/></g>' if galaxy else "")
-        + (value("top") if top == "cape" else "")
-        + f'<path d="M8 64 Q8 47 32 46 Q56 47 56 64 Z" fill="{"#b8c2cc" if top == "armor" else value("top_color")}"/>'
-        + ("" if top == "cape" else value("top"))
-        + f'<rect x="27" y="36" width="10" height="11" rx="3" fill="{skin}"/>'
-        f'<circle cx="19" cy="28" r="3" fill="{skin}"/><circle cx="45" cy="28" r="3" fill="{skin}"/>'
-        f'<ellipse cx="32" cy="27" rx="13" ry="14" fill="{skin}"/>'
-        f'<g fill="{value("hair_color")}">{value("hair")}</g>'
-        f'<g fill="#2b2b2b">{value("eyes")}</g>'
-        '<path d="M27 34 Q32 38 37 34" fill="none" stroke="#5a3825" stroke-width="1.5" stroke-linecap="round"/>'
-        f'{value("extra")}</svg>')
+
+def unlocks(code):
+    """The avatar parts each tier of an achievement unlocks: {tier: [(label, section, thumbnail)]}."""
+    found = {}
+    for slot, options in PARTS.items():
+        for key, (label, _, badge) in options.items():
+            if badge and badge[0] == code:
+                thumb = svg({**DEFAULT, slot: key}, 56, FOCUS.get(slot, "0 0 64 64"), "avatar-thumb")
+                found.setdefault(badge[1], []).append((label, slot.replace("_", " ").capitalize(), thumb))
+    return found
+
+
+def is_dark(color):
+    if not (isinstance(color, str) and HEX.fullmatch(color)):
+        return True  # gradients and drawn backgrounds are rich and dark enough
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return .299 * r + .587 * g + .114 * b < 110
+
+
+def svg(parts, size, box="0 0 64 64", css="avatar"):
+    uid = next(_ids)
+    defs = []
+
+    def art(slot):
+        choice = parts.get(slot)
+        if slot in COLOR_SLOTS and HEX.fullmatch(choice or ""):
+            return choice
+        return PARTS[slot].get(choice, PARTS[slot][DEFAULT[slot]])[1]
+
+    def layers(slot):
+        value = art(slot)
+        return value if isinstance(value, tuple) else ("", value)
+
+    def paint(slot):
+        value = art(slot)
+        if isinstance(value, list):  # gradient stops
+            defs.append(f'<linearGradient id="av{uid}{slot}" x1="0" y1="0" x2="0" y2="1">'
+                        + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in value) + "</linearGradient>")
+            return f"url(#av{uid}{slot})"
+        return value
+
+    background = art("background")
+    skin, hair, top = paint("skin"), paint("hair_color"), paint("top_color")
+    hair_back, hair_front = layers("hair")
+    top_back, top_front = layers("top")
+    face_back, face_front = layers("face")
+    body = (
+        (background if str(background).startswith("<") else f'<rect width="64" height="64" fill="{paint("background")}"/>')
+        + f'<g fill="__PAT__">{art("pattern")}</g>'
+        + top_back
+        + f'<g fill="{top}"><path d="M8 64Q8 48 32 47Q56 48 56 64Z"/>{top_front}</g>'
+        + f'<g fill="{hair}">{hair_back}</g>'
+        + f'<g fill="{skin}"><rect x="27" y="36" width="10" height="12" rx="3"/><circle cx="19" cy="29" r="3"/>'
+          '<circle cx="45" cy="29" r="3"/><ellipse cx="32" cy="28" rx="13" ry="14"/></g>'
+        + art("neck") + art("earrings")
+        + f'<g fill="{hair}">{face_back}</g>'
+        + f'<g fill="none" stroke="{hair}" stroke-linecap="round">{art("brows")}</g>'
+        + art("eyes") + art("mouth")
+        + f'<g fill="{hair}">{face_front}{hair_front}</g>'
+        + art("glasses") + art("hat") + art("pet"))
+    body = (body.replace("__SKIN__", skin).replace("__EYE__", paint("eye_color"))
+            .replace("__LIP__", "#f1b0a4" if is_dark(skin) else "#1b0f0a")
+            .replace("__PAT__", "rgba(255,255,255,.3)" if is_dark(art("background")) else "rgba(0,0,0,.1)"))
+    return mark_safe(f'<svg class="{css}" width="{int(size)}" height="{int(size)}" viewBox="{box}" aria-hidden="true">'
+                     f'<defs>{"".join(defs)}</defs>{body}</svg>')
 
 
 def of(user, size, fallback=""):
@@ -119,13 +119,34 @@ def of(user, size, fallback=""):
         return format_html("{}", fallback)
 
 
-def choices(earned, current):
-    """Every option per slot, with what it takes to unlock the locked ones."""
-    return [{
-        "slot": slot,
-        "label": slot.replace("_", " ").title(),
-        "options": [{
-            "key": key, "label": label, "selected": current.get(slot) == key,
-            "locked": achievements.badge(*badge) if badge and badge not in earned else None,
-        } for key, (label, _, badge) in options.items()],
-    } for slot, options in PARTS.items()]
+def swatch(value):
+    """CSS background for a colour option."""
+    if isinstance(value, list):
+        return "linear-gradient(" + ", ".join(f"{c} {o * 100:.0f}%" for o, c in value) + ")"
+    return value
+
+
+def choices(earned, current, tab):
+    """The editor's tabs, and every option of the open one drawn as it would look on you."""
+    def option(slot, key, label, value, badge):
+        picture = str(value).startswith("<")  # a drawn background: shown as a round swatch like the colours
+        thumb = svg({**current, slot: key}, 60, FOCUS.get(slot, "0 0 64 64"), "avatar-thumb")
+        if slot in COLOR_SLOTS:
+            thumb = mark_safe(f'<svg class="av-swatch" viewBox="0 0 64 64">{value}</svg>') if picture else None
+        return {"key": key, "label": label, "selected": current.get(slot, DEFAULT[slot]) == key,
+                "locked": achievements.badge(*badge) if badge and badge not in earned else None,
+                "css": swatch(value) if slot in COLOR_SLOTS and not picture else None, "thumb": thumb}
+
+    def slot_choices(slot):
+        chosen = current.get(slot, DEFAULT[slot])
+        custom = bool(HEX.fullmatch(chosen or ""))
+        return {"slot": slot, "label": slot.replace("_", " ").capitalize(), "color": slot in COLOR_SLOTS,
+                "custom": chosen if custom else "#888888", "custom_selected": custom,
+                "options": [option(slot, key, *o) for key, o in PARTS[slot].items()]}
+
+    tab = tab if tab in {key for key, _, _ in GROUPS} else GROUPS[0][0]
+    open_slots = next(slots for key, _, slots in GROUPS if key == tab)
+    return {"tabs": [{"key": key, "label": label, "open": key == tab} for key, label, _ in GROUPS],
+            "slots": [slot_choices(s) for s in open_slots],
+            # the other slots' choices ride along as hidden fields, so saving keeps them
+            "hidden": [(s, current.get(s, DEFAULT[s])) for s in PARTS if s not in open_slots]}

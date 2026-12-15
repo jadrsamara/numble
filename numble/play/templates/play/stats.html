@@ -1,0 +1,52 @@
+{% extends "./base.html" %}
+{% block content %}
+{% load custom_template_tags %}
+
+<title>Numble - {{ profile_user.username }} - stats</title>
+
+<br>
+<div class="container" style="max-width: 760px;">
+    <h2><a href="{% url 'play:user_profile' profile_user.username %}">{{ profile_user.username }}</a> · Stats</h2>
+
+    {% if not modes %}
+    <h5 class="mt-4">No finished games yet</h5>
+    {% else %}
+    <div class="table-responsive mt-3">
+        <table class="table table-sm text-nowrap align-middle st-table">
+            <thead><tr><th>Mode</th><th>Games</th><th>Wins</th><th>%</th><th title="Fewest tries, then fastest">Best</th><th title="Average tries per win">Avg</th></tr></thead>
+            <tbody>
+                {% for row in modes %}
+                <tr>
+                    <td><a href="?mode={{ row.mode }}#spread">{{ row.mode }}</a></td>
+                    <td>{{ row.played }}</td>
+                    <td>{{ row.won }}</td>
+                    <td>{{ row.percent }}%</td>
+                    <td>{% if row.best %}<a href="{% url 'play:game_by_id_view' row.mode row.best.pk %}">{{ row.best.number_of_tries }} 🎯 · {{ row.best.duration|convert_to_readable_time }}</a>{% else %}-{% endif %}</td>
+                    <td>{{ row.average|default:"-" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h4 class="mt-4" id="spread">Tries per win</h4>
+    <div class="st-modes">
+        {% for row in modes %}<a href="?mode={{ row.mode }}#spread" class="{% if row.mode == mode %}active{% endif %}">{{ row.mode }}</a>{% endfor %}
+    </div>
+    <div class="st-spread">
+        {% for bar in spread %}
+        <span>{{ bar.tries }}</span>
+        <div><b class="{% if bar.count %}green{% else %}gray{% endif %}" style="width: max({{ bar.percent }}%, 1.8rem)">{{ bar.count }}</b></div>
+        {% endfor %}
+    </div>
+
+    <h4 class="mt-4">Dailies <small class="text-body-secondary fs-6">{{ daily_wins }} won in the last 26 weeks</small></h4>
+    <div class="st-calendar">
+        {% for day in calendar %}<i class="{% if day.won %}green{% elif day.won is False %}gray{% endif %}" title="{{ day.date }}{% if day.won %}: won{% elif day.won is False %}: lost{% endif %}"></i>{% endfor %}
+    </div>
+    <p class="mt-1"><small class="text-body-secondary"><i class="st-key green"></i> won <i class="st-key gray"></i> lost <i class="st-key"></i> not played</small></p>
+    {% endif %}
+</div>
+<br><br><br>
+
+{% endblock %}

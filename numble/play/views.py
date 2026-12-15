@@ -10,6 +10,8 @@ from django.db import transaction
 from django.db.models import F
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from collections import Counter
+from types import SimpleNamespace
 import os
 import random as _random
 import datetime
@@ -23,7 +25,7 @@ from secrets import token_urlsafe
 
 from custom_log_handler import redact_url
 
-from .models import Avatar, Game, Leaderboard, Streak, ResetPassword, current_streak, dailies_won
+from .models import Achievement, Avatar, Follow, Game, Leaderboard, Streak, ResetPassword, current_streak, dailies_won, friend_ids
 from . import achievements, avatars
 
 
@@ -313,18 +315,158 @@ def avatar_view(request):
 
     current = getattr(getattr(request.user, "avatar", None), "parts", avatars.DEFAULT)
     return render(request, "play/avatar.html", {
-        "slots": avatars.choices(earned, current),
-        "preview": avatars.svg(current, 160),
+        "editor": avatars.choices(earned, current, request.GET.get("tab")),
+        "preview": avatars.svg(current, 140),
+    })
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def avatar_preview_view(request):
+    """The open tab redrawn for the parts picked so far (on every change and tab switch), or for a random look."""
+    earned, _ = achievements.evaluate(request.user)
+    parts = avatars.randomize(earned) if "random" in request.GET else avatars.clean(request.GET)
+    if parts is None:
+        return HttpResponseBadRequest()
+    return render(request, "play/avatar_panels.html", {
+        "editor": avatars.choices(earned, parts, request.GET.get("tab")),
+        "preview": avatars.svg(parts, 140),
+        "oob": True,
     })
 
 
 @newrelic.agent.function_trace()
-def avatar_preview_view(request):
-    """The avatar for the parts picked so far (the editor redraws it on every change)."""
-    parts = avatars.clean(request.GET)
-    if parts is None:
+def achievements_view(request, username):
+    """Earned achievements, hardest first; on your own page also the rest (greyed) and your progress."""
+    profile_user = get_object_or_404(User, username=username)
+    found, stats = achievements.evaluate(profile_user) if username != 'Anonymous' else ({}, {})
+    is_same_user = request.user == profile_user
+    rows = achievements.progress(found, stats)
+    return render(request, "play/achievements.html", {
+        "profile_user": profile_user,
+        "rows": rows if is_same_user else [row for row in rows if row["tier"]],  # others: earned only
+        "is_same_user": is_same_user,
+    })
+
+
+@newrelic.agent.function_trace()
+def achievement_view(request, username, code):
+    """One achievement: what it is, every tier, what each unlocks, and (on your own page) your progress."""
+    profile_user = get_object_or_404(User, username=username)
+    if code not in achievements.FAMILY:
+        return HttpResponseNotFound()
+    found, stats = achievements.evaluate(profile_user) if username != 'Anonymous' else ({}, {})
+    family = achievements.detail(code, found, stats)
+    parts = avatars.unlocks(code)
+    dates = dict(Achievement.objects.filter(user=profile_user, code=code).values_list("tier", "earned_at"))
+    for tier in family["tiers"]:
+        tier.update(unlocks=parts.get(tier["tier"], []), earned_at=dates.get(tier["tier"]))
+    return render(request, "play/achievement.html", {
+        "profile_user": profile_user,
+        "family": family,
+        "is_same_user": request.user == profile_user,
+    })
+
+
+@newrelic.agent.function_trace()
+def stats_view(request, username):
+    """A player's numbers per mode, how many tries their wins take, and a calendar of dailies."""
+    profile_user = get_object_or_404(User, username=username)
+    games = list(Game.objects.filter(user=profile_user, game_completed=True)
+                 .only("game_mode", "game_won", "number_of_tries", "duration", "date"))
+
+    modes = []
+    for mode in game_modes:
+        played = [g for g in games if g.game_mode == mode]
+        wins = [g for g in played if g.game_won]
+        if played:
+            modes.append({
+                "mode": mode, "played": len(played), "won": len(wins), "percent": round(100 * len(wins) / len(played)),
+                "best": min(wins, key=lambda g: (g.number_of_tries, g.duration or datetime.timedelta.max), default=None),
+                "average": round(sum(g.number_of_tries for g in wins) / len(wins), 1) if wins else None,
+            })
+
+    # how many tries the wins in one mode took (the mode with the most wins unless one is picked)
+    mode = request.GET.get("mode")
+    if mode not in [m["mode"] for m in modes]:
+        mode = max(modes, key=lambda m: (m["won"], m["played"]))["mode"] if modes else "easy"
+    counts = Counter(g.number_of_tries for g in games if g.game_mode == mode and g.game_won)
+    most = max(counts.values(), default=1)
+    spread = [{"tries": n, "count": counts[n], "percent": round(100 * counts[n] / most)}
+              for n in range(1, GAME_TRIES_LIMIT[mode] + 1)]
+
+    # the last 26 weeks of dailies, a column per week starting on Monday
+    today = timezone.now().date()
+    start = today - datetime.timedelta(days=today.weekday() + 7 * 25)
+    dailies = {g.date: g.game_won for g in games if g.game_mode == "daily"}
+    calendar = [{"date": day, "won": dailies.get(day)}
+                for day in (start + datetime.timedelta(days=n) for n in range((today - start).days + 1))]
+
+    return render(request, "play/stats.html", {
+        "profile_user": profile_user, "modes": modes, "mode": mode, "spread": spread, "calendar": calendar,
+        "daily_wins": sum(1 for day in calendar if day["won"]),
+    })
+
+
+@require_http_methods(["POST"])
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def follow_view(request, username):
+    """Follow a player, or unfollow if you already do."""
+    other = get_object_or_404(User, username=username)
+    if other == request.user or other.username == 'Anonymous':
         return HttpResponseBadRequest()
-    return HttpResponse(avatars.svg(parts, 160))
+    follow, created = Follow.objects.get_or_create(follower=request.user, following=other)
+    if not created:
+        follow.delete()
+    return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": username}))
+
+
+@require_http_methods(["POST"])
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def remove_follower_view(request, username):
+    Follow.objects.filter(follower__username=username, following=request.user).delete()
+    return HttpResponseRedirect(reverse("play:followers_view", kwargs={"username": request.user.username}))
+
+
+@newrelic.agent.function_trace()
+def follow_list_view(request, username, followers):
+    """Who follows `username` (followers=True), or whom they follow; friends are marked."""
+    profile_user = get_object_or_404(User, username=username)
+    if followers:
+        people = User.objects.filter(following_set__following=profile_user)
+        if request.user == profile_user:
+            Follow.objects.filter(following=profile_user, seen=False).update(seen=True)
+    else:
+        people = User.objects.filter(follower_set__follower=profile_user)
+    return render(request, "play/follow_list.html", {
+        "profile_user": profile_user,
+        "followers": followers,
+        "people": people.select_related("avatar").order_by("username"),
+        "friends": friend_ids(profile_user),
+    })
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def feed_view(request):
+    """The last two weeks of wins, losses and new badges from the players you follow."""
+    since = timezone.now().date() - datetime.timedelta(days=14)
+    followed = Follow.objects.filter(follower=request.user).values_list("following_id", flat=True)
+    games = (Game.objects.filter(user__in=followed, game_completed=True, date__gte=since)
+             .select_related("user__avatar").order_by("-pk")[:50])
+    badges = (Achievement.objects.filter(user__in=followed, game__date__gte=since)
+              .select_related("user__avatar", "game").order_by("-game_id")[:50])
+
+    def finished(game):
+        return utc_datetime(game.date, game.start_time) + (game.duration or datetime.timedelta())
+
+    items = [{"when": finished(g), "user": g.user, "game": g} for g in games]
+    items += [{"when": finished(a.game), "user": a.user, "badge": achievements.badge(a.code, a.tier), "game": a.game}
+              for a in badges]
+    items.sort(key=lambda item: item["when"], reverse=True)
+    return render(request, "play/feed.html", {"items": items[:50], "follows_anyone": followed.exists()})
 
 
 @newrelic.agent.function_trace()
@@ -802,13 +944,15 @@ def user_profile(request, username):
         request,
         template_name,
         {
-            "badges": achievements.badges(found),
-            "badge_progress": achievements.progress(found, stats) if is_same_user else None,
+            "badges": achievements.badges(found)[:12],  # the hardest; CSS shows as many as fit in one row
             "is_same_user": is_same_user,
             "profile_user": profile_user,
             "game_history": game_history,
             "profile_initials": profile_initials,
-            "is_friend": 'Follow', # TODO
+            "followers_count": Follow.objects.filter(following=profile_user).count(),
+            "following_count": Follow.objects.filter(follower=profile_user).count(),
+            "is_following": request.user.is_authenticated and Follow.objects.filter(follower=request.user, following=profile_user).exists(),
+            "follows_you": request.user.is_authenticated and Follow.objects.filter(follower=profile_user, following=request.user).exists(),
             "player_stats": player_stats,
             "is_history_empty": is_history_empty,
             "streak": current_streak(profile_user),
@@ -833,6 +977,15 @@ def leaderboard_view(request):
         return top_games, request_game_mode
     
     top_games, request_game_mode = return_top_games(request_game_mode)
+    this_month = request.GET.get('period') == 'month'
+    if this_month:
+        top_games = month_board(request_game_mode)
+
+    # friends only: you and the players you follow who follow you back (ranks stay the global ones)
+    friends_only = request.GET.get('friends') == '1' and request.user.is_authenticated
+    if friends_only:
+        friends = friend_ids(request.user) | {request.user.pk}
+        top_games = [entry for entry in top_games if entry.user.pk in friends]
 
     top_games = sorted(list(top_games), key=lambda x: x.rank, reverse=False)
 
@@ -848,8 +1001,26 @@ def leaderboard_view(request):
             "top_games": top_games,
             "game_mode": request_game_mode,
             "other_modes": Leaderboard_game_modes,
+            "friends_only": friends_only,
+            "this_month": this_month,
         }
     )
+
+
+def month_board(game_mode):
+    """This month's board: each player's best win since the 1st, ranked like the all-time one."""
+    games = (Game.objects.filter(game_mode=game_mode, game_won=True, game_completed=True,
+                                 date__gte=timezone.now().date().replace(day=1))
+             .exclude(user__username='Anonymous').select_related('user__avatar')
+             .order_by('number_of_tries', 'duration', 'pk'))
+    board, seen = [], set()
+    for game in games:
+        if game.user_id not in seen:
+            seen.add(game.user_id)
+            board.append(SimpleNamespace(rank=len(board) + 1, user=game.user, game=game))
+            if len(board) == LEADERBOARD_SIZE:
+                break
+    return board
 
 
 @newrelic.agent.function_trace()
