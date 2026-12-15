@@ -30,17 +30,17 @@
 
     <div class="d-flex flex-column" style="overflow-x:auto;">
         {% if not is_list_empty %}
-        <table class="table">
+        <table class="table table-sm text-nowrap align-middle">
             <thead>
                 <tr>
-                    <th scope="col"># Rank</th>
+                    <th scope="col">#</th>
                     <th scope="col" class="lb-avatar"></th>
-                    <th scope="col">Username</th>
-                    <th scope="col">Tries 🎯</th>
-                    <th scope="col">Duration ⏲️</th>
-                    <th scope="col">{% if game_mode == 'daily' %}Total Dailies Won{% else %}User Current Streak{% endif %}</th>
-                    <th scope="col">User Win/Lose %</th>
-                    <th scope="col" style="min-width: 150px;">Date</th>
+                    <th scope="col">Player</th>
+                    <th scope="col" title="Tries">🎯</th>
+                    <th scope="col" title="Time">⏲️</th>
+                    <th scope="col">{% if game_mode == 'daily' %}Dailies{% else %}Streak{% endif %}</th>
+                    <th scope="col">Win %</th>
+                    <th scope="col" class="d-none d-md-table-cell">Date</th>
                     <th scope="col"></th>
                 </tr>
             </thead>
@@ -51,7 +51,7 @@
                     {% get_user_streak leaderboard_game.user user_streaks as latest_user_streak%}
                     <th scope="row">{{ leaderboard_game.rank }}{% if leaderboard_game.rank == 1 %} 🥇{% endif %}{% if leaderboard_game.rank == 2 %} 🥈{% endif %}{% if leaderboard_game.rank == 3 %} 🥉{% endif %}</th>
                     <td class="lb-avatar">{% avatar leaderboard_game.user 24 %}</td>
-                    <td><a style="text-decoration: none;" href="{% url 'play:user_profile' leaderboard_game.user.username %}">{{ leaderboard_game.user.username }}&nbsp&nbsp⤴</a></td>
+                    <td><a style="text-decoration: none;" href="{% url 'play:user_profile' leaderboard_game.user.username %}">{{ leaderboard_game.user.username }}</a></td>
                     <td>{{ leaderboard_game.game.number_of_tries }}</td>
                     <td>{{ leaderboard_game.game.duration|convert_to_readable_time}}</td>
                     {% if game_mode == 'daily' %}
@@ -60,10 +60,10 @@
                     <td>{% if latest_user_streak > 0 %}{{latest_user_streak}} 🔥{% else %}-{% endif %}</td>
                     {% endif %}
                     <td>{% get_user_wl_ratio leaderboard_game.user user_streaks %}%</td>
-                    <td data-bs-toggle="tooltip" data-bs-placement="top" 
+                    <td class="d-none d-md-table-cell" data-bs-toggle="tooltip" data-bs-placement="top" 
                         title="{{ leaderboard_game.game.start_time }}">{{ leaderboard_game.game.date }}</td>
                     <td><a href="{% url 'play:game_by_id_view' game_mode=leaderboard_game.game.game_mode game_id=leaderboard_game.game.pk %}" 
-                        class="btn btn-primary btn-sm">View Game</a></td>
+                        class="btn btn-primary btn-sm" title="View game">▶</a></td>
                 </tr>
                 {% endfor %}
             </tbody>
