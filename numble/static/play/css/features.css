@@ -75,6 +75,8 @@
 }
 .av-actions { display: flex; flex-direction: column; align-items: center; gap: .5rem; }
 .av-actions .btn_ { width: max-content; }
+.av-random { padding: .3rem .9rem; border-radius: 2rem; border: 1px solid var(--bs-border-color); background: none; color: inherit; font-size: .9rem; }
+.av-random:hover { border-color: #3f6fd8; }
 .av-tabs { display: flex; flex-wrap: wrap; gap: .35rem; padding: .25rem 0 .5rem; }
 .av-tabs input { position: absolute; opacity: 0; pointer-events: none; }
 .av-tabs label { flex-shrink: 0; padding: .35rem .85rem; border-radius: 2rem; border: 1px solid var(--bs-border-color); cursor: pointer; font-size: .9rem; }

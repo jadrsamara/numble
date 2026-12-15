@@ -814,6 +814,14 @@ class AvatarTests(TestCase):
         self.assertNotContains(page, 'type="radio" name="hat"')
         self.assertContains(page, '<input type="hidden" name="hat" value="cowboy">', html=False)
 
+    def test_randomize_uses_only_unlocked_parts(self):
+        for _ in range(30):
+            parts = avatars.randomize(set())
+            self.assertEqual(avatars.clean(parts, set()), parts)  # every part real and free
+        page = self.client.get("/account/avatar/preview/", {"random": 1, "tab": "hat"})
+        self.assertContains(page, 'hx-swap-oob="true"')
+        self.assertContains(page, '<input type="hidden" name="pet"', html=False)  # the whole look rides along to Save
+
     def test_mouth_lines_stay_visible_on_dark_skin(self):
         light = str(avatars.svg({**avatars.DEFAULT, "mouth": "soft", "skin": "tone1"}, 64))
         dark = str(avatars.svg({**avatars.DEFAULT, "mouth": "soft", "skin": "tone12"}, 64))

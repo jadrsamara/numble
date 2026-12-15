@@ -4,6 +4,7 @@ Saved choices are option keys, or a #rrggbb colour for colour slots, so only tha
 validated colours) ever reaches a page.
 """
 import itertools
+import random
 import re
 
 from django.core.exceptions import ObjectDoesNotExist
@@ -32,6 +33,15 @@ def clean(data, earned=None):
         if earned is not None and badge and badge not in earned:
             return None
         parts[slot] = choice
+    return parts
+
+
+def randomize(earned):
+    """A random look from the parts the player has unlocked; extras like hats are left off half the time."""
+    parts = {}
+    for slot, options in PARTS.items():
+        keys = [key for key, (_, _, badge) in options.items() if not badge or badge in earned]
+        parts[slot] = "none" if "none" in keys and random.random() < .5 else random.choice(keys)
     return parts
 
 

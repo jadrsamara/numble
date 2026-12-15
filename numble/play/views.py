@@ -321,11 +321,11 @@ def avatar_view(request):
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def avatar_preview_view(request):
-    """The open tab redrawn for the parts picked so far (on every change and tab switch)."""
-    parts = avatars.clean(request.GET)
+    """The open tab redrawn for the parts picked so far (on every change and tab switch), or for a random look."""
+    earned, _ = achievements.evaluate(request.user)
+    parts = avatars.randomize(earned) if "random" in request.GET else avatars.clean(request.GET)
     if parts is None:
         return HttpResponseBadRequest()
-    earned, _ = achievements.evaluate(request.user)
     return render(request, "play/avatar_panels.html", {
         "editor": avatars.choices(earned, parts, request.GET.get("tab")),
         "preview": avatars.svg(parts, 140),
