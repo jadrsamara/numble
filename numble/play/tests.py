@@ -8,6 +8,7 @@ import gzip
 import json
 import logging
 import random
+import re
 from unittest import mock
 
 from django.contrib.auth.models import User
@@ -333,6 +334,53 @@ class StreakAndStatsTests(TestCase):
         win(client, start_game(client, "easy"))
         Streak.objects.update(date=timezone.now().date() - datetime.timedelta(days=3), streak=5)
         self.assertContains(client.get("/play/"), "<span>🔥 0</span>", html=False)
+
+    def test_streak_is_the_same_on_profile_footer_and_leaderboard(self):
+        client = logged_in_client()
+        win(client, start_game(client, "easy"))
+        cases = {  # streak date (the day it must be extended by) -> streak shown
+            timezone.now().date() + datetime.timedelta(days=1): 5,  # won today
+            timezone.now().date(): 5,                               # won yesterday, today still counts
+            timezone.now().date() - datetime.timedelta(days=1): 0,  # missed yesterday
+        }
+        for date, shown in cases.items():
+            with self.subTest(date=date):
+                Streak.objects.update(date=date, streak=5)
+                self.assertContains(client.get("/user/player1/"), f'<h2 class="card-text">{shown} 🔥</h2>', html=False)
+                self.assertContains(client.get("/play/"), f"<span>🔥 {shown}</span>", html=False)
+                board = client.get("/leaderboard/?game_mode=easy")
+                self.assertContains(board, f"<td>{shown} 🔥</td>" if shown else "<td>-</td>", html=False)
+
+    def test_dailies_count_only_wins(self):
+        client = logged_in_client()
+        lost = start_game(client, "daily")
+        client.post(f"/games/daily/{lost.pk}/forfeit/")
+        Game.objects.filter(pk=lost.pk).update(date=timezone.now().date() - datetime.timedelta(days=1))
+        win(client, start_game(client, "daily"))
+        self.assertContains(client.get("/user/player1/"), '<h2 class="card-text">1 📅</h2>', html=False)
+        self.assertContains(client.get("/play/"), "<span>📅 1</span>", html=False)
+        self.assertContains(client.get("/leaderboard/?game_mode=daily"), "<td>1 📅</td>", html=False)
+
+
+class Reveal2DTests(TestCase):
+    def test_2d_loss_shows_both_numbers(self):
+        client = logged_in_client()
+        game = start_game(client, "2d")
+        for response in [client.post(f"/games/2d/{game.pk}/forfeit/"), client.get(f"/games/2d/{game.pk}/")]:
+            page = response.content.decode()
+            self.assertIn("Correct numbers:", page)
+            shown = re.findall(r'<button class="btn_ yellow row-item center-logo" disabled>(\d)</button>', page)
+            # the cross: the across number, with the down number's other three digits around it
+            across = game.number
+            down = [game.number2[i] for i in range(4) if i != game.pivot]
+            self.assertEqual(len(shown), 7)
+            self.assertEqual(sorted(shown), sorted(across + "".join(down)))
+            self.assertIn(across, "".join(shown))
+
+    def test_2d_win_shows_no_answer(self):
+        client = logged_in_client()
+        game = start_game(client, "2d")
+        self.assertNotContains(win(client, game), "Correct numbers:")
 
 
 class GuestTests(TestCase):

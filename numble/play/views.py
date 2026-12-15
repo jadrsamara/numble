@@ -22,7 +22,7 @@ from secrets import token_urlsafe
 
 from custom_log_handler import redact_url
 
-from .models import Game, Leaderboard, Streak, ResetPassword
+from .models import Game, Leaderboard, Streak, ResetPassword, current_streak, dailies_won
 
 
 # OS-backed randomness for game numbers, so answers can't be predicted from previous games.
@@ -758,14 +758,6 @@ def user_profile(request, username):
         "games_lost": games_lost,
     }
 
-    streak = Streak.objects.filter(user=profile_user).first()
-    if streak == None:
-        streak = 0
-    else:
-        streak = streak.streak
-
-    number_of_daily_games = Game.objects.filter(user=profile_user, game_mode='daily', game_completed=True).count()
-
     return render(
         request,
         template_name,
@@ -777,8 +769,8 @@ def user_profile(request, username):
             "is_friend": 'Follow', # TODO
             "player_stats": player_stats,
             "is_history_empty": is_history_empty,
-            "streak": streak,
-            "daily_games": number_of_daily_games,
+            "streak": current_streak(profile_user),
+            "daily_games": dailies_won(profile_user),
         },
     )
 

@@ -1,8 +1,7 @@
 from django import template
-from django.utils import timezone
 import newrelic.agent
 
-from .. models import Game, Streak
+from .. models import Game, current_streak, dailies_won
 
 register = template.Library()
 
@@ -123,20 +122,9 @@ def get_theme(request):
 @register.simple_tag
 @newrelic.agent.function_trace()
 def get_user_stats(user):
-    streak = Streak.objects.filter(user=user).first()
-    if streak == None:
-        streak = 0
-    else:
-        now = timezone.now().date()
-        if now > streak.date:
-            streak = 0 
-        else:
-            streak = streak.streak
-
-    number_of_daily_games = Game.objects.filter(user=user, game_mode='daily', game_completed=True).count()
     return {
-        "dailies": number_of_daily_games,
-        "streak": streak,
+        "dailies": dailies_won(user),
+        "streak": current_streak(user),
     }
 
 
@@ -152,20 +140,7 @@ def get_user_streaks(games, game_mode):
 
     for user in users_dict:
 
-        if game_mode == 'daily':
-            dailies = Game.objects.filter(user=user, game_completed=True, game_mode='daily').count()
-            users_dict[user] = dailies
-        else:
-            streak = Streak.objects.filter(user=user).first()
-            if streak == None:
-                streak = 0
-            else:
-                now = timezone.now().date()
-                if now > streak.date:
-                    streak = 0 
-                else:
-                    streak = streak.streak
-            users_dict[user] = streak
+        users_dict[user] = dailies_won(user) if game_mode == 'daily' else current_streak(user)
 
         total_games = Game.objects.filter(user=user, game_completed=True).count()
         total_games_won = Game.objects.filter(user=user, game_completed=True, game_won=True).count()
