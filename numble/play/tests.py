@@ -1626,15 +1626,17 @@ class EventCalendarTests(TestCase):
         self.assertEqual(keys(D(2027, 2, 13))[:2], [("valentine", "during"), ("ramadan", "during")])  # the shorter one first
         self.assertEqual(keys(D(2027, 3, 12)), [("eidfitr", "after")])  # Easter and Ramadan: no countdown, no week after
         self.assertEqual(keys(D(2027, 3, 27)), [("easter", "during"), ("spring", "during")])  # holidays before seasons
-        self.assertEqual(keys(D(2026, 12, 25))[:2], [("christmas", "during"), ("winter", "during")])  # a holiday before the season
+        self.assertEqual(keys(D(2026, 12, 25))[:2], [("christmas", "during")])
+        self.assertEqual(keys(D(2027, 11, 26)), [("winter", "during")])
+        self.assertEqual(keys(D(2027, 12, 9)), [("winter", "during")])  # its last day: the Christmas countdown starts tomorrow
+        self.assertEqual(keys(D(2027, 12, 10)), [("christmas", "before")])
         self.assertIn(("christmas", "after"), keys(D(2027, 1, 10)))
         self.assertNotIn("pi", [k for k, _ in keys(D(2027, 3, 1))])  # one-day events get no countdown
         easter = [e for e in events.current(D(2027, 4, 30)) if e["key"] == "easter"][0]
         self.assertEqual(easter["phase"], "during")
         self.assertEqual(len(easter["spans"]), 2)  # Western and Orthodox Easter count toward one challenge
         self.assertEqual(easter["year"], "2027")
-        winter = [e for e in events.current(D(2027, 1, 2)) if e["key"] == "winter"][0]
-        self.assertEqual(winter["year"], "2027")
+        self.assertEqual(events.current(D(2026, 12, 31))[0]["year"], "2027")  # New Year counts for the year it opens
 
 
 class EventChallengeTests(TestCase):
@@ -1663,7 +1665,7 @@ class EventChallengeTests(TestCase):
 
     def test_progress_line_after_a_win_and_nothing_once_it_ended(self):
         with mock.patch.object(events, "current", return_value=running("winter")):
-            self.assertContains(win(self.client, start_game(self.client, "easy")), "1/20")
+            self.assertContains(win(self.client, start_game(self.client, "easy")), "1/10")
         with mock.patch.object(events, "current", return_value=running("winter", "after")):
             self.assertNotContains(win(self.client, start_game(self.client, "easy")), "th-after")
             self.assertFalse(Achievement.objects.filter(code__startswith="ev_").exists())
@@ -1677,7 +1679,7 @@ class EventChallengeTests(TestCase):
     def test_page_data_and_switches(self):
         with mock.patch.object(events, "current", return_value=running("winter")):
             rows = json.loads(re.search(r'id="nb-events"[^>]*>(.*?)</script>', self.client.get("/").content.decode()).group(1))
-            self.assertEqual((rows[0]["key"], rows[0]["have"], rows[0]["need"]), ("winter", 0, 20))
+            self.assertEqual((rows[0]["key"], rows[0]["have"], rows[0]["need"]), ("winter", 0, 10))
             self.assertNotIn("have", json.loads(re.search(r'id="nb-events"[^>]*>(.*?)</script>',
                                                           self.client.get("/leaderboard/").content.decode()).group(1))[0])
             self.client.cookies["no_themes"] = "1"

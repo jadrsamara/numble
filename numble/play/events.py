@@ -3,7 +3,7 @@ Seasons and holidays: when each runs (worked out from the calendar, no input nee
 and the badge + avatar item it gives. They can only be earned while the event runs and are kept forever.
 
 Days are UTC. Ramadan and the Eids follow the Umm al-Qura calendar (moon sighting can move them a day).
-Seasons run for their first two weeks. The biggest holidays (MAJOR) also get a 2-week countdown and an extra
+Seasons run for their first two weeks (winter comes early, right before the Christmas countdown). The biggest holidays (MAJOR) also get a 2-week countdown and an extra
 week after; their challenge counts only during the holiday itself. Western and Orthodox Easter both count, and
 Christmas runs from Western Christmas Eve to Orthodox Christmas (Jan 7).
 """
@@ -26,10 +26,10 @@ ALL_MODES = ["easy", "medium", "hard", "blind", "2d"]
 
 # key: (name, emoji, colour, goal (kind, need, words), item (label, avatar slot, part key), badge name)
 EVENTS = {
-    "winter": ("Winter", "❄️", "#3b8fd9", ("wins", 20, "Win 20 games"), ("Knitted beanie", "hat", "ev_beanie"), "Frostbite"),
-    "spring": ("Spring", "🌸", "#e0679a", ("wins", 20, "Win 20 games"), ("Blossom crown", "hat", "ev_blossom"), "In Bloom"),
-    "summer": ("Summer", "☀️", "#f0a20f", ("wins", 20, "Win 20 games"), ("Straw sun hat", "hat", "ev_sunhat"), "Sunkissed"),
-    "autumn": ("Autumn", "🍂", "#c8641e", ("wins", 20, "Win 20 games"), ("Plaid scarf", "neck", "ev_scarf"), "Leaf Peeper"),
+    "winter": ("Winter", "❄️", "#3b8fd9", ("wins", 10, "Win 10 games"), ("Knitted beanie", "hat", "ev_beanie"), "Frostbite"),
+    "spring": ("Spring", "🌸", "#e0679a", ("wins", 10, "Win 10 games"), ("Blossom crown", "hat", "ev_blossom"), "In Bloom"),
+    "summer": ("Summer", "☀️", "#f0a20f", ("wins", 10, "Win 10 games"), ("Straw sun hat", "hat", "ev_sunhat"), "Sunkissed"),
+    "autumn": ("Autumn", "🍂", "#c8641e", ("wins", 10, "Win 10 games"), ("Plaid scarf", "neck", "ev_scarf"), "Leaf Peeper"),
     "newyear": ("New Year", "🥂", "#c9a227", ("win_days", 3, "Win on 3 different days"), ("Gold party hat", "hat", "ev_party"), "Fresh Start"),
     "lunar": ("Lunar New Year", "🧧", "#c0392b", ("wins", 8, "Win 8 games (8 is lucky)"), ("Lucky red knot", "neck", "ev_knot"), "Lucky Eight"),
     "valentine": ("Valentine's", "💘", "#e63970", ("friend_day", 1, "Win on the same day as a friend"), ("Heart balloon", "pet", "ev_balloon"), "Better Together"),
@@ -95,7 +95,7 @@ def periods(year):
     def days(start, n):
         return start, start + (n - 1) * DAY
 
-    out = [("winter", *days(d(year, 12, 21), 14)), ("spring", *days(d(year, 3, 20), 14)),
+    out = [("winter", *days(d(year, 11, 26), 14)), ("spring", *days(d(year, 3, 20), 14)),
            ("summer", *days(d(year, 6, 21), 14)), ("autumn", *days(d(year, 9, 22), 14)),
            ("newyear", d(year - 1, 12, 31), d(year, 1, 3)), ("lunar", *days(LunarDate(year, 1, 1).to_solar_date(), 7)),
            ("valentine", d(year, 2, 12), d(year, 2, 14)), ("pi", d(year, 3, 14), d(year, 3, 14)),
@@ -115,7 +115,7 @@ def periods(year):
 
 
 def label_year(key, start, end):
-    return str(end.year if key in ("winter", "newyear") else start.year)
+    return str(end.year if key == "newyear" else start.year)
 
 
 def current(day=None):
