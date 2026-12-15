@@ -115,7 +115,7 @@ function pal(t) {
     bg: d && !t.forceDark ? t.dkBg || `radial-gradient(120% 70% at 50% 0%, ${mix(t.accent, 18, "#15181d")}, #0e1013 75%)` : t.bg,
     pat: pat(t.p, d ? .1 : (t.po || .2)), card: d ? t.dkCard || mix(t.accent, 9, "#1b1e23") : "rgba(255,255,255,.9)",
     link: d ? mix(t.accent, 60, "white") : mix(t.accent, 55, "black"),
-    m: d && !t.forceDark ? ["#8a6200", "#9a4008", "#951820"].map(c => mix(c, 80, mix(t.accent, 25, "#1a1214"))) : t.m,   // rich amber / orange / red, tinted
+    m: d && !t.forceDark ? [t.tiles[0], t.tiles[2], t.tiles[1]].map(c => mix(c, 60, "#16181c")) : t.m,   // the look's own colours, deepened
     toggler: d ? "brightness(1.8)" : keepHdr ? "invert(1)" : "none",
   };
 }

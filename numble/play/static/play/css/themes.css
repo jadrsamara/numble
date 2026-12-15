@@ -3,12 +3,14 @@
    Rule for every skin: decoration lives on the edges and corners of a tile, never behind the digit. */
 
 /* ---------------- palette ---------------- */
-html[data-theme] body { background: var(--th-bg) !important; background-attachment: fixed !important; overflow-x: hidden; }
+html[data-theme], html[data-theme] body { background: var(--th-bg) !important; background-attachment: fixed !important; }
+html[data-theme] body { min-height: 100vh; overflow-x: hidden; }
 html[data-theme] body::before { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--th-pat); }
 html[data-theme] body > * { position: relative; z-index: 1; }
+html[data-theme] body > header, html[data-theme] body > .fixed-bottom { z-index: 50; }   /* their menus open over the page and the side cards */
 html[data-theme] body > .fixed-bottom, html[data-theme] body > .th-side, html[data-theme] body > .th-parts { position: fixed; }
 html[data-theme] .header-bg, html[data-theme] .footer { background: var(--th-hdr) !important; color: var(--th-hdr-text) !important; }
-html[data-theme] .header-bg .navbar-brand, html[data-theme] .footer, html[data-theme] .footer * { color: var(--th-hdr-text) !important; }
+html[data-theme] .header-bg .navbar-brand, html[data-theme] .footer, html[data-theme] .footer *:not(.nb-prefs, .nb-prefs *) { color: var(--th-hdr-text) !important; }
 html[data-theme] .header-bg .nav-link { color: var(--th-nav-text, var(--th-hdr-text)) !important; }
 html[data-theme] .header-bg .nb-play { background: var(--th-accent) !important; color: var(--th-accent-text) !important; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
 html[data-theme] .navbar-toggler { border-color: color-mix(in srgb, var(--th-nav-text, var(--th-hdr-text)) 40%, transparent) !important; }
@@ -20,10 +22,14 @@ html[data-theme] .nb-logo i:nth-child(4) { background: var(--th-t4) !important; 
 html[data-theme] .blue { background-color: var(--th-accent) !important; box-shadow: 0 5px 0 var(--th-accent-dark) !important; color: var(--th-accent-text) !important; }
 html[data-theme] .rounded.shadow { background: var(--th-card) !important; position: relative; }
 html[data-theme] .user_stats { background: transparent !important; }
-html[data-bs-theme=dark][data-theme] .header-bg a:not(.nb-play), html[data-bs-theme=dark][data-theme] #newgame, html[data-bs-theme=dark][data-theme] a:has(.btn_) { background-color: transparent !important; }
+html[data-bs-theme=dark][data-theme] a:not(.btn_):not(.nb-play):not(.th-join):not(.dropdown-item) { background-color: transparent !important; }   /* dark mode paints every link #212529 */
+html[data-theme] .btn_.black { background-color: var(--th-accent-dark) !important; box-shadow: 0 5px 0 color-mix(in srgb, var(--th-accent-dark) 70%, black) !important; color: #fff !important; }
+html[data-theme] .table { --bs-table-bg: var(--th-card); }
+html[data-bs-theme=dark][data-theme] .form-select, html[data-bs-theme=dark][data-theme] .form-control { background-color: var(--th-card); border-color: color-mix(in srgb, var(--th-accent) 30%, #3a3f47); }
 html[data-theme] a:not(.btn_):not(.nav-link):not(.dropdown-item):not(.navbar-brand):not(.th-cta) { color: var(--th-link) !important; }
-html[data-theme] .numbers-row input:not(.btn_):focus { border-color: var(--th-accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--th-accent) 30%, transparent) !important; }
-html[data-bs-theme=dark][data-theme] .numbers-row input:not(.btn_) { background: color-mix(in srgb, var(--th-accent) 8%, #1c1f25) !important; border-color: color-mix(in srgb, var(--th-accent) 30%, #3a3f47) !important; color: #eee !important; }
+html[data-theme] .numbers-row input[type=number]:focus { border-color: var(--th-accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--th-accent) 30%, transparent) !important; }
+html[data-theme] .numbers-row input[type=number] { background: color-mix(in srgb, var(--th-accent) 7%, white) !important; border: 2px solid color-mix(in srgb, var(--th-accent) 35%, #d0d0d0) !important; border-radius: 7px; }
+html[data-bs-theme=dark][data-theme] .numbers-row input[type=number] { background: color-mix(in srgb, var(--th-accent) 8%, #1c1f25) !important; border-color: color-mix(in srgb, var(--th-accent) 30%, #3a3f47) !important; color: #eee !important; }
 
 /* ---------------- tiles: a richer base for every theme (same green / orange / grey) ---------------- */
 html[data-theme] .btn_.green, html[data-theme] .btn_.orange, html[data-theme] .btn_.gray {
@@ -43,7 +49,7 @@ html[data-skin=winter] .btn_.green::after, html[data-skin=winter] .btn_.orange::
 html[data-skin=winter] .btn_.gray { background: linear-gradient(115deg, rgba(255,255,255,.7) 0 6%, transparent 6% 9%, rgba(255,255,255,.45) 9% 11%, transparent 11%), linear-gradient(170deg, #e8f6fd, #b5d7ec 60%, #9cc6e2) !important; color: #24506e !important; text-shadow: 0 1px 0 rgba(255,255,255,.7); box-shadow: 0 5px 0 #7aa6c4, inset 0 0 0 1px rgba(255,255,255,.85), inset 0 -6px 10px rgba(120,170,210,.35) !important; }
 html[data-cb][data-skin=winter] .btn_.gray { background: linear-gradient(170deg, #f6f7f8, #c9cfd3) !important; color: #444 !important; box-shadow: 0 5px 0 #9aa2a6, inset 0 0 0 1px #fff !important; }
 html[data-bs-theme=dark][data-skin=winter] .btn_.gray { filter: none; background: linear-gradient(115deg, rgba(255,255,255,.25) 0 6%, transparent 6%), linear-gradient(170deg, #4b6f88, #2e4d64) !important; color: #dff1ff !important; text-shadow: none; box-shadow: 0 5px 0 #1c3346, inset 0 0 0 1px rgba(190,230,255,.35) !important; }
-html[data-skin=winter] .numbers-row input:not(.btn_) { background: linear-gradient(170deg, #fff, #eef7fd); border-color: #b9dcf0 !important; }
+html[data-skin=winter] .numbers-row input[type=number] { background: linear-gradient(170deg, #fff, #eef7fd) !important; border-color: #b9dcf0 !important; }
 
 /* SPRING / EASTER / EARTH: real grass growing on green tiles */
 html[data-skin=spring] .btn_.green::before, html[data-skin=easter] .btn_.green::before, html[data-skin=earth] .btn_.green::before { content: ""; position: absolute; left: 2px; right: 2px; top: -12px; height: 16px; background: var(--th-turf) repeat-x 0 100% / 90px 16px; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(30,70,20,.35)); }
@@ -115,14 +121,18 @@ html[data-skin=hanukkah] .btn_.gray { background: linear-gradient(115deg, rgba(2
 html[data-skin=hanukkah] .btn_.green, html[data-skin=hanukkah] .btn_.orange { box-shadow: 0 5px 0 rgba(0,0,0,.22), inset 0 0 0 1px rgba(255,255,255,.7), 0 0 12px rgba(95,145,230,.45) !important; }
 
 /* CHRISTMAS: proper gifts. paper print, satin ribbon (to the side, never over the digit), bow */
-html[data-skin=christmas] .btn_.green, html[data-skin=christmas] .btn_.orange, html[data-skin=christmas] .btn_.blue {
+html[data-skin=christmas] .btn_:is(.green, .orange, .blue, .black, .menu-item.red) {
   background-image:
     linear-gradient(90deg, transparent 12%, #7a0d1a 12% 12.6%, #d62839 12.6% 14.5%, #ff8a94 14.5% 15.3%, #c41f30 15.3% 17.4%, #7a0d1a 17.4% 18%, transparent 18%),
     linear-gradient(180deg, transparent 10%, #7a0d1a 10% 12%, #d62839 12% 17%, #ff8a94 17% 19%, #c41f30 19% 25%, #7a0d1a 25% 27%, transparent 27%),
     repeating-linear-gradient(45deg, rgba(255,255,255,.09) 0 5px, transparent 5px 11px),
     linear-gradient(180deg, rgba(255,255,255,.28), transparent 50%) !important; }
-html[data-skin=christmas] .btn_.green::before, html[data-skin=christmas] .btn_.orange::before, html[data-skin=christmas] .btn_.blue::before {
+html[data-skin=christmas] .btn_:is(.green, .orange, .blue, .black, .menu-item.red)::before {
   content: ""; position: absolute; left: calc(15% - 19px); top: -15px; width: 38px; height: 24px; background: var(--th-bow) no-repeat center / contain; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); pointer-events: none; }
+/* buttons with words: the ribbon runs down the left edge, clear of the text */
+html[data-skin=christmas] .btn_:is(.green, .orange, .blue, .black, .menu-item.red):not(.row-item) { padding-left: 12px !important;
+  background-image: linear-gradient(90deg, transparent 2px, #7a0d1a 2px 3px, #d62839 3px 5px, #ff8a94 5px 6px, #c41f30 6px 8px, #7a0d1a 8px 9px, transparent 9px), repeating-linear-gradient(45deg, rgba(255,255,255,.09) 0 5px, transparent 5px 11px), linear-gradient(180deg, rgba(255,255,255,.28), transparent 50%) !important; }
+html[data-skin=christmas] .btn_:is(.green, .orange, .blue, .black, .menu-item.red):not(.row-item)::before { left: -10px; top: -12px; width: 26px; height: 17px; }
 html[data-skin=christmas] .btn_.gray { background: repeating-linear-gradient(135deg, rgba(255,255,255,.12) 0 3px, transparent 3px 7px), linear-gradient(170deg, #d3d7dc, #a7aeb5) !important; color: #3a3a3a !important; text-shadow: 0 1px 0 rgba(255,255,255,.5); box-shadow: 0 5px 0 #868d94 !important; }
 html[data-skin=christmas] .btn_.gray::after { content: ""; position: absolute; left: 0; right: 0; top: 30%; height: 1px; background: rgba(140,100,60,.45); }
 
@@ -186,8 +196,9 @@ nav.header-bg { position: relative; }
 html[data-card=frost] .rounded.shadow { border: 1px solid #cfe6f5; box-shadow: inset 0 0 0 3px rgba(255,255,255,.9), 0 6px 18px rgba(59,143,217,.15) !important; }
 html[data-card=frost] .rounded.shadow::before { content: ""; position: absolute; left: 6px; right: 6px; border-radius: 10px 10px 5px 5px; top: -7px; height: 11px; background: var(--th-snow) repeat-x 0 0 / 90px 11px; filter: drop-shadow(0 1px 1px rgba(40,80,120,.25)); }
 html[data-card=gold] .rounded.shadow { border: 4px double var(--th-accent); }
-html[data-card=ribbon] .rounded.shadow { overflow: hidden; }
-html[data-card=ribbon] .rounded.shadow::before { content: ""; position: absolute; top: 18px; right: -36px; width: 140px; height: 18px; background: linear-gradient(#ff6b78, #b51d2e); transform: rotate(45deg); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+html[data-card=ribbon] .rounded.shadow::before { content: ""; position: absolute; top: -13px; bottom: 0; right: 26px; width: 40px; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25));
+  background: var(--th-bow) no-repeat center top / 40px 25px, linear-gradient(90deg, transparent 15px, #7a0d1a 15px 16px, #d62839 16px 19px, #ff8a94 19px 20px, #c41f30 20px 24px, #7a0d1a 24px 25px, transparent 25px) 0 13px / 100% calc(100% - 13px) no-repeat; }
+html[data-card=ribbon] .rounded.shadow::after { display: none !important; }
 html[data-card=stitch] .rounded.shadow { outline: 2px dashed color-mix(in srgb, var(--th-accent) 55%, transparent); outline-offset: -9px; }
 html[data-card=web] .rounded.shadow { border: 1px solid #3a3a3a; }
 html[data-card] .rounded.shadow::after { content: var(--th-mark, ""); position: absolute; right: 14px; bottom: 10px; font-size: 26px; opacity: .45; }
@@ -239,7 +250,7 @@ html[data-edge=drip] .card-img-overlay::before { content: ""; position: absolute
 .th-after.unlocked { flex-direction: column; border-radius: 1rem; padding: 1rem; background: var(--th-pat), var(--th-hdr); color: var(--th-hdr-text); border: 0; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
 .th-after.unlocked .th-big { font-size: 54px; animation: th-pop .7s cubic-bezier(.2,1.6,.4,1); }
 @keyframes th-pop { from { transform: scale(0) rotate(-30deg); } }
-.th-after.unlocked a { color: var(--th-accent-text) !important; background: var(--th-accent); padding: .3rem .9rem; border-radius: 1rem; text-decoration: none; font-weight: 600; }
+.th-after.unlocked a { color: var(--th-accent-text) !important; background: var(--th-accent) !important; padding: .3rem .9rem; border-radius: 1rem; text-decoration: none; font-weight: 600; }
 
 /* SUMMER in dark mode: under the sea. light ripples along the header, sunbeams through the water */
 .th-edge-surface { height: 8px; margin-bottom: -8px; background: linear-gradient(90deg, transparent, rgba(190,245,255,.55), transparent) 0 0 / 220px 2px repeat-x, linear-gradient(rgba(127,227,255,.35), transparent); animation: th-ripple 6s linear infinite; }
