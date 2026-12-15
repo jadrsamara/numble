@@ -9,6 +9,8 @@ import math
 
 from django.utils.safestring import mark_safe
 
+from .avatar_parts import PARTS
+
 _ids = itertools.count()
 
 
@@ -86,17 +88,35 @@ def _gradient(gid, stops, vertical=True):
             + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops) + "</linearGradient>")
 
 
+# Event badges with their own drawing instead of the emoji, in a 64x64 box around (32, 30)
+MAAMOUL = ('<g stroke="#8a5526" stroke-width=".8"><circle cx="27" cy="27" r="10.5" fill="#e3b374"/><path d="M27 17.5V36.5M17.5 27H36.5M20.3 20.3 33.7 33.7M33.7 20.3 20.3 33.7" stroke-opacity=".55"/>'
+           '<circle cx="27" cy="27" r="4" fill="#efc88f"/><path d="M29 41A9.5 9.5 0 0 1 48 41Z" fill="#e3b374"/><path d="M32.5 41A6 6 0 0 1 44.5 41Z" fill="#4a2412" stroke="none"/></g>'
+           '<g fill="#fff"><circle cx="22" cy="23" r="1"/><circle cx="31" cy="22" r=".9"/><circle cx="24" cy="32" r=".9"/><circle cx="32" cy="30" r="1"/><circle cx="35" cy="34.5" r=".8"/><circle cx="42" cy="34" r=".8"/></g>')
+
+
+def _item(slot, key, cx, cy, scale):
+    """An avatar item placed in the middle of a badge; (cx, cy) is its centre on the avatar."""
+    return f'<g transform="translate(32 30) scale({scale}) translate({-cx} {-cy})">{PARTS[slot][key][1]}</g>'
+
+
+EVENT_ART = {"eidfitr": MAAMOUL, "newyear": _item("pet", "ev_toast", 17, 49.5, 1.75), "hanukkah": _item("pet", "ev_candle", 17, 50, 1.6),
+             "eidadha": _item("pet", "ev_lamb", 17, 52, 2)}
+DARK_DISC = {"newyear": "#1b1b3a", "ramadan": "#14213d", "eidadha": "#1f5a40", "winter": "#1c4468", "hanukkah": "#173f7a"}  # behind pale pictures, instead of white
+
+
 def event_svg(code, tier, size, locked):
-    """An event badge: a rosette in the event's colour with its emoji and year."""
+    """An event badge: a rosette in the event's colour with its picture and year."""
     from .events import EVENTS
-    _, emoji, color, *_ = EVENTS[code[3:]]
-    year = "" if tier == "any" else (f'<text x="32" y="60" font-size="10" font-weight="bold" text-anchor="middle" font-family="sans-serif" '
-                                     f'fill="#fff" stroke="{color}" stroke-width="3" paint-order="stroke">{tier}</text>')
+    key = code[3:]
+    _, emoji, color, *_ = EVENTS[key]
+    deep = "#" + "".join(f"{int(int(color[i:i + 2], 16) * .5):02x}" for i in (1, 3, 5))
+    year = "" if tier == "any" else (f'<text x="32" y="60.5" font-size="11" font-weight="bold" text-anchor="middle" font-family="sans-serif" '
+                                     f'fill="#fff" stroke="{deep}" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{tier}</text>')
+    picture = EVENT_ART.get(key) or f'<text x="32" y="39" font-size="25" text-anchor="middle">{emoji}</text>'
     return mark_safe(f'<svg class="nb nb-event{" nb-locked" if locked else ""}" width="{int(size)}" height="{int(size)}" viewBox="0 0 64 64" aria-hidden="true">'
-                     f'<path d="M21 42 15 62l7-3.5 4 5.5 6-18zM43 42l6 20-7-3.5-4 5.5-6-18z" fill="{color}"/>'
-                     f'<polygon points="{_rim(20, 29, 25.5)}" fill="{color}" stroke="#fff" stroke-opacity=".6"/>'
-                     '<circle cx="32" cy="30" r="21" fill="#fff" stroke="#000" stroke-opacity=".12" stroke-width="2"/>'
-                     f'<text x="32" y="38" font-size="22" text-anchor="middle">{emoji}</text>{year}</svg>')
+                     f'<path d="M21 42 15 62l7-3.5 4 5.5 6-18zM43 42l6 20-7-3.5-4 5.5-6-18z" fill="{deep}"/>'
+                     f'<polygon points="{_rim(20, 29, 25.5)}" fill="{color}" stroke="{deep}" stroke-width=".8"/>'
+                     f'<circle cx="32" cy="30" r="21" fill="{DARK_DISC.get(key, "#fff")}" stroke="{deep}" stroke-width="1.6"/>{picture}{year}</svg>')
 
 
 def svg(code, tier, size=56, locked=False):

@@ -17,6 +17,7 @@ from django.urls import reverse
 from hijridate import Gregorian, Hijri
 from lunardate import LunarDate
 
+from .avatar_parts import item_svg
 from .models import Achievement, Game, counted_games, friend_ids
 
 DAY = datetime.timedelta(days=1)
@@ -30,7 +31,7 @@ EVENTS = {
     "spring": ("Spring", "🌸", "#e0679a", ("wins", 10, "Win 10 games"), ("Blossom crown", "hat", "ev_blossom"), "In Bloom"),
     "summer": ("Summer", "☀️", "#f0a20f", ("wins", 10, "Win 10 games"), ("Straw sun hat", "hat", "ev_sunhat"), "Sunkissed"),
     "autumn": ("Autumn", "🍂", "#c8641e", ("wins", 10, "Win 10 games"), ("Plaid scarf", "neck", "ev_scarf"), "Leaf Peeper"),
-    "newyear": ("New Year", "🥂", "#c9a227", ("win_days", 3, "Win on 3 different days"), ("Gold party hat", "hat", "ev_party"), "Fresh Start"),
+    "newyear": ("New Year", "🥂", "#c9a227", ("win_days", 3, "Win on 3 different days"), ("Champagne toast", "pet", "ev_toast"), "Fresh Start"),
     "lunar": ("Lunar New Year", "🧧", "#c0392b", ("wins", 8, "Win 8 games (8 is lucky)"), ("Lucky red knot", "neck", "ev_knot"), "Lucky Eight"),
     "valentine": ("Valentine's", "💘", "#e63970", ("friend_day", 1, "Win on the same day as a friend"), ("Heart balloon", "pet", "ev_balloon"), "Better Together"),
     "ramadan": ("Ramadan", "🌙", "#d4a72c", ("daily_days", 10, "Win the daily on 10 days"), ("Lantern night", "background", "ev_lanterns"), "Ramadan Nights"),
@@ -41,7 +42,7 @@ EVENTS = {
     "earth": ("Earth Day", "🌍", "#2e8b57", ("wins", 1, "Win any game"), ("Leaf canopy", "background", "ev_leaves"), "Green Thumb"),
     "eidadha": ("Eid al-Adha", "🐑", "#b8860b", ("wins", 4, "Win 4 games during Eid"), ("Little lamb", "pet", "ev_lamb"), "Eid al-Adha"),
     "halloween": ("Halloween", "🎃", "#ff7518", ("modes", ["blind", "hard"], "Win a Blind and a Hard game"), ("Witch hat", "hat", "ev_witch"), "Spooky"),
-    "hanukkah": ("Hanukkah", "🪙", "#1f5fbf", ("win_days", 8, "Win on all 8 days"), ("Gold coin", "neck", "ev_coin"), "Eight Nights"),
+    "hanukkah": ("Hanukkah", "🕯️", "#1f5fbf", ("win_days", 8, "Win on all 8 days"), ("Lit candle", "pet", "ev_candle"), "Eight Nights"),
     "christmas": ("Christmas", "🎄", "#2f8f4e", ("wins", 5, "Win 5 games"), ("Santa hat", "hat", "ev_santa"), "Ho Ho Ho"),
     "birthday": ("Numble's birthday", "🎂", "#3a9bdc", ("modes", ALL_MODES, "Win every mode once"), ("Birthday-cake hat", "hat", "ev_cake"), "Party Guest"),
     "fibonacci": ("Fibonacci Day", "🌀", "#55acee", ("tries_exact", 1, "Win in exactly 3 tries"), ("Glowing digits", "background", "ev_digits"), "Golden Ratio"),
@@ -209,11 +210,13 @@ def state(request):
     cards = getattr(request.resolver_match, "url_name", "") in ("index", "play_view") and not request.COOKIES.get("no_event_cards")
     out = []
     for event in current():
-        name, emoji, _, (_, _, words), (item, _, _), title = EVENTS[event["key"]]
+        name, emoji, _, (_, _, words), (item, slot, part), title = EVENTS[event["key"]]
         end = event["end"]
         row = {"key": event["key"], "phase": event["phase"], "name": name, "emoji": emoji, "goal": words, "item": item, "badge": title,
                "start": event["start"].isoformat(), "starts": f'{event["start"]:%b} {event["start"].day}', "ends": f"{end:%b} {end.day}",
                "left": (end + TAIL * DAY - today()).days, "cards": cards, "guest": not user, "signup": reverse("play:signup_view")}
+        if cards:
+            row["art"] = item_svg(slot, part, 40)
         if cards and user:
             row["have"], row["need"] = progress(user, event)
             row["earned"] = earned(user, event)
@@ -231,8 +234,8 @@ def won(request, game):
     out = []
     for event in current():
         if event["phase"] == "during" and any(s <= game.date <= e for s, e in event["spans"]):
-            name, emoji, _, _, (item, _, _), title = EVENTS[event["key"]]
+            name, emoji, _, _, (item, slot, part), title = EVENTS[event["key"]]
             have, need = progress(user, event)
-            out.append({"emoji": emoji, "have": have, "need": need, "item": item, "badge": title, "earned": earned(user, event),
+            out.append({"emoji": emoji, "have": have, "need": need, "item": item, "art": item_svg(slot, part, 72), "badge": title, "earned": earned(user, event),
                         "percent": 100 * have // need})
     return out

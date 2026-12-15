@@ -6,6 +6,6 @@
 {% endif %}
 {# and one line per seasonal challenge this win counted toward #}
 {% load custom_template_tags %}{% event_wins game as won_events %}{% for e in won_events %}
-{% if e.earned %}<a class="th-after unlocked th-cta" href="{% url 'play:avatar_view' %}"><span class="th-big">{{ e.emoji }}</span><b>Unlocked: {{ e.item }}!</b><span>+ {{ e.badge }} badge, yours to keep · Wear it →</span></a>
+{% if e.earned %}<a class="th-after unlocked th-cta" href="{% url 'play:avatar_view' %}"><span class="th-big">{{ e.art|safe }}</span><b>Unlocked: {{ e.item }}!</b><span>+ {{ e.badge }} badge, yours to keep · Wear it →</span></a>
 {% else %}<div class="th-after"><span>{{ e.emoji }}</span><span class="th-bar"><i style="width:{{ e.percent }}%"></i></span><b>{{ e.have }}/{{ e.need }}</b><span>{{ e.item }}</span></div>{% endif %}
 {% endfor %}

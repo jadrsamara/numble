@@ -20,27 +20,24 @@ function iceSvg(w, h, seed) {
   for (let x = 2; x < w - 2; x += 4 + r() * 6) { const len = h * (.3 + r() * .7), wd = 2 + r() * 2.5; p += `<path d='M${x} 0 L${x + wd} 0 L${x + wd * .5} ${len} Z'/>`; }
   return url(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><defs><linearGradient id='i' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#f2fbff' stop-opacity='.95'/><stop offset='1' stop-color='#a9d6f2' stop-opacity='.35'/></linearGradient></defs><g fill='url(#i)'>${p}</g></svg>`);
 }
-function grassSvg(w, h, seed) {  // curved blades in three greens and a couple of tiny flowers
-  const r = rng(seed), greens = ["#3f7f2a", "#5a9e3a", "#7cc04f"]; let p = "";
-  for (let k = 0; k < 3; k++) for (let x = r() * 3; x < w; x += 2 + r() * 3.2) {
-    const top = h * (.05 + r() * (k === 2 ? .55 : .7)), lean = (r() - .5) * 7, bw = 1.2 + r() * 1.6;
-    p += `<path fill='${greens[k]}' d='M${x} ${h} C${x} ${h * .6} ${x + lean * .4} ${top + h * .2} ${x + lean} ${top} C${x + lean * .5 + bw * .6} ${top + h * .3} ${x + bw} ${h * .6} ${x + bw} ${h} Z'/>`;
-  }
-  for (let i = 0; i < 2; i++) { const x = 10 + r() * (w - 20), y = h * (.2 + r() * .3); p += `<circle cx='${x}' cy='${y}' r='2.2' fill='${["#ffffff", "#ffd1e3"][i]}'/><circle cx='${x}' cy='${y}' r='.9' fill='#f4b400'/>`; }
-  return url(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><rect y='${h - 2}' width='${w}' height='2' fill='#4c8c30'/>${p}</svg>`);
+function grassSvg(w, h, seed) {  // soft rolling grass: smooth mounds in three greens with a few rounded blades
+  const r = rng(seed), greens = ["#4b9a4f", "#66b35f", "#86c97a"]; let p = "";
+  greens.forEach((c, k) => {
+    const base = h * (.42 + k * .17), amp = h * .1, n = k + 2, f = r() * 6.28, top = x => base - amp * Math.sin(x / w * 6.283 * n + f);
+    let d = `M0 ${h}`; for (let x = 0; x <= w; x += 3) d += ` L${x} ${top(x).toFixed(1)}`;
+    p += `<path fill='${c}' d='${d} V${h} Z'/>`;
+    for (let i = 0; i < 4; i++) { const x = 8 + (i + r() * .6) * (w - 16) / 4; for (const [lean, len] of [[-2.6, .22], [.4, .32], [3, .2]]) p += `<path d='M${x} ${top(x) + 2} q${lean * .2} ${-h * len * .7} ${lean} ${-h * len}' fill='none' stroke='${c}' stroke-width='1.7' stroke-linecap='round'/>`; }
+  });
+  return url(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'>${p}</svg>`);
 }
+const bloom = (x, y, s, c) => `<g transform='translate(${x} ${y}) scale(${s})'><g fill='${c}'>${[0, 72, 144, 216, 288].map(a => `<ellipse cx='0' cy='-3.1' rx='2.3' ry='3' transform='rotate(${a})'/>`).join("")}</g><circle r='1.5' fill='#fff3b0'/></g>`;
+const blossomSvg = url(`<svg xmlns='http://www.w3.org/2000/svg' width='180' height='26'><path d='M0 5 C30 1 60 10 90 5 S150 1 180 5' fill='none' stroke='#9a6a5c' stroke-width='1.8'/><path d='M28 5 q6 8 14 9 M76 7 q-4 8 -12 10 M118 4 q6 9 15 10 M160 4 q-5 8 -11 9' fill='none' stroke='#9a6a5c' stroke-width='1.1' stroke-linecap='round'/><g fill='#a9cf8d'><ellipse cx='15' cy='7' rx='4' ry='1.9' transform='rotate(25 15 7)'/><ellipse cx='98' cy='9' rx='4' ry='1.9' transform='rotate(-30 98 9)'/><ellipse cx='142' cy='6' rx='4' ry='1.9' transform='rotate(30 142 6)'/></g>${bloom(43, 15, 1.25, "#f7a8c8")}${bloom(30, 6, .9, "#fbd0e0")}${bloom(63, 18, 1.05, "#fbd0e0")}${bloom(78, 7, 1.1, "#ee85b0")}${bloom(121, 5, .95, "#f7a8c8")}${bloom(134, 15, 1.3, "#fbd0e0")}${bloom(148, 14, .9, "#ee85b0")}${bloom(164, 5, 1.1, "#f7a8c8")}${bloom(5, 5, .9, "#ee85b0")}</svg>`);
+const eggsSvg = url(`<svg xmlns='http://www.w3.org/2000/svg' width='160' height='28'><path d='M0 3 Q40 11 80 3 T160 3' fill='none' stroke='#8e7cc3' stroke-width='1.2'/>${[[14, 5, "#ffe08a", "#e0a93a"], [40, 7, "#cdbff2", "#8e7cc3"], [66, 5, "#a8e6cf", "#4fae8a"], [94, 2, "#ffb7c5", "#d9748c"], [120, 0, "#ffe08a", "#e0a93a"], [146, 1, "#b9dcf7", "#5c9bc9"]].map(([x, y, c, k]) => `<g transform='translate(${x} ${y})'><path d='M0 0v3' stroke='#8e7cc3'/><ellipse cy='11' rx='6' ry='8' fill='${c}'/><path d='M-5.8 10 l2.9 -2.6 2.9 2.6 2.9 -2.6 2.9 2.6' fill='none' stroke='${k}' stroke-width='1.3' stroke-linejoin='round'/><path d='M-4.8 14.5 h9.6' stroke='${k}' stroke-width='1.1' stroke-dasharray='1.5 1.3'/></g>`).join("")}</svg>`);
+const laceSvg = url(`<svg xmlns='http://www.w3.org/2000/svg' width='64' height='9'>${["#ffe08a", "#cdbff2", "#a8e6cf", "#ffb7c5"].map((c, i) => `<circle cx='${8 + i * 16}' cy='9' r='8.4' fill='${c}'/>`).join("")}</svg>`);
+const balloonSvg = url(`<svg xmlns='http://www.w3.org/2000/svg' width='34' height='62' viewBox='0 0 34 62'><path d='M17 30 Q11 40 17 47 T14 61' fill='none' stroke='#a8788a' stroke-width='1.3'/><path d='M17 29 C2 18 1 8 6.5 4 C11 1 15.5 3.500 17 8 C18.500 3.500 23 1 27.500 4 C33 8 32 18 17 29 Z' fill='#e63970'/><path d='M14.500 32 L17 28.500 L19.500 32 Z' fill='#b81f50'/><path d='M6.500 12 C6 8.500 8 6.500 10.500 6.300' fill='none' stroke='#fff' stroke-width='2' stroke-linecap='round' opacity='.75'/></svg>`);
 function seaSvg(w, h, light) {  // water hanging under the header: deep top, wavy crest with foam
   const a = h * (light ? .62 : .5), amp = h * (light ? .14 : .2), crest = `C${w * .75} ${a + amp} ${w * .75} ${a - amp} ${w / 2} ${a} S${w * .25} ${a + amp} 0 ${a}`;
   return url(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><defs><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${light ? "#8fdcf7" : "#1ea0db"}'/><stop offset='1' stop-color='${light ? "#c5efff" : "#4fc3f7"}'/></linearGradient></defs><path d='M0 0 H${w} V${a} ${crest} Z' fill='url(#w)' opacity='${light ? .75 : 1}'/><path d='M${w} ${a} ${crest}' fill='none' stroke='#ffffff' stroke-width='${light ? 1.4 : 2}' stroke-linecap='round' opacity='.85'/></svg>`);
-}
-function turfSvg(w, h, seed) {  // grass for buttons: a turf rim with tufts of blades fanning out
-  const r = rng(seed), y0 = h - 3; let p = "";
-  const blade = (x, len, ang, c) => { const tx = x + Math.sin(ang) * len, ty = y0 - Math.cos(ang) * len, cx = x + Math.sin(ang) * len * .35, cy = y0 - Math.cos(ang) * len * .6;
-    return `<path fill='${c}' d='M${x - 1.1} ${y0} Q${cx - .6} ${cy} ${tx} ${ty} Q${cx + .9} ${cy} ${x + 1.1} ${y0} Z'/>`; };
-  for (let x = 2; x < w; x += 2.2 + r() * 2) p += blade(x, h * (.25 + r() * .25), (r() - .5) * .6, r() < .5 ? "#4f9a34" : "#5fae3e");
-  for (let t = 0; t < 4; t++) { const x = 8 + t * (w - 16) / 3 + (r() - .5) * 8, n = 5 + Math.floor(r() * 3);
-    for (let i = 0; i < n; i++) { const a = (i / (n - 1) - .5) * 1.3 + (r() - .5) * .2; p += blade(x + (i - n / 2) * .7, h * (.55 + r() * .35) * (1 - Math.abs(a) * .35), a, ["#3f8a2b", "#5aa83b", "#79c552"][i % 3]); } }
-  return url(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><defs><linearGradient id='t' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#6fbf4a'/><stop offset='1' stop-color='#3d7f28'/></linearGradient></defs>${p}<rect x='0' y='${y0 - 1}' width='${w}' height='4' rx='2' fill='url(#t)'/></svg>`);
 }
 function dripSvg(w, h, seed) {
   const r = rng(seed); let d = `M0 0 H${w} V5`;
@@ -49,7 +46,7 @@ function dripSvg(w, h, seed) {
 }
 const bowSvg = url(`<svg xmlns='http://www.w3.org/2000/svg' width='60' height='38' viewBox='0 0 60 38'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ff8a94'/><stop offset='.45' stop-color='#d62839'/><stop offset='1' stop-color='#8e1020'/></linearGradient></defs><path d='M27 22 L16 36 L21 36 L29 25 Z M33 22 L44 36 L39 36 L31 25 Z' fill='#b51d2e'/><path d='M30 19 C22 4 4 2 5 13 C6 23 22 24 30 19 Z' fill='url(#g)' stroke='#6e0c18'/><path d='M30 19 C38 4 56 2 55 13 C54 23 38 24 30 19 Z' fill='url(#g)' stroke='#6e0c18'/><path d='M12 11 C16 9 22 12 26 17 M48 11 C44 9 38 12 34 17' fill='none' stroke='#ffd0d4' stroke-width='1.4' opacity='.8'/><ellipse cx='30' cy='19.5' rx='5' ry='4.5' fill='url(#g)' stroke='#6e0c18'/></svg>`);
 const webSvg = url(`<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'><g fill='none' stroke='#ddd' stroke-width='.6'><path d='M22 0 L0 22 M22 0 L8 22 M22 0 L0 8 M22 0 L15 22 M22 0 L0 15'/><path d='M16 0 Q16 6 22 6 M10 0 Q10 12 22 12 M4 0 Q4 18 22 18'/></g></svg>`);
-const ART = {"--th-snow": capSvg(90, 16, 7, 0), "--th-cap": capSvg(80, 16, 9, 2), "--th-turf": turfSvg(90, 16, 4), "--th-ice": iceSvg(54, 12, 3), "--th-grass": grassSvg(120, 18, 11),
+const ART = {"--th-snow": capSvg(90, 16, 7, 0), "--th-cap": capSvg(80, 16, 9, 2), "--th-ice": iceSvg(54, 12, 3), "--th-grass": grassSvg(150, 20, 11), "--th-blossom": blossomSvg, "--th-eggs": eggsSvg, "--th-lace": laceSvg, "--th-balloon": balloonSvg,
              "--th-sea1": seaSvg(160, 26, false), "--th-sea2": seaSvg(230, 26, true), "--th-drip": dripSvg(110, 22, 5), "--th-bow": bowSvg, "--th-web": webSvg};
 const pat = (ch, o) => ch ? url(`<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><text x='10' y='34' font-size='18' opacity='${o}'>${ch}</text><text x='70' y='94' font-size='13' opacity='${o}'>${ch}</text></svg>`) : "none";
 
@@ -58,7 +55,7 @@ const T = {
   winter:   {greet: "Happy winter!", accent: "#3b8fd9", hdr: "#e3f1fb", hdrText: "#1c3d5a", base: "#f1f8fd", bg: "linear-gradient(#f5fbff,#e1eef9)", p: "❄", po: .2,
              tiles: ["#9fd3f0","#3b8fd9","#d6eef9","#6fb3e0"], m: ["#e4f3fc","#b9dcf2","#86c0e6"], fx: "❄️", edge: "snow", parts: ["❄ ❅ ❆", "fall", 22], corner: "☃️", glow: "#bfe6ff", scene: "🌲⛄🌲", card: "frost", mark: "❄", logo: "snow"},
   spring:   {greet: "Hello spring!", accent: "#e0679a", hdr: "#fdeef4", hdrText: "#6b2a45", base: "#fbf7f5", bg: "linear-gradient(#fff8fb,#f1faed)", p: "🌸", po: .18,
-             tiles: ["#f7a8c8","#8bc34a","#e0679a","#c5e1a5"], m: ["#fde7f0","#dcefcc","#f6c1d6"], fx: "🌸", edge: "grass", parts: ["🌸 💮", "fall", 14], corner: "🦋", scene: "🌷🌼🐝🌷🌼", card: "stitch", mark: "🌸"},
+             tiles: ["#f7a8c8","#8bc34a","#e0679a","#c5e1a5"], m: ["#fde7f0","#dcefcc","#f6c1d6"], fx: "🌸", edge: "blossom", parts: ["🌸 💮", "fall", 14], corner: "🦋", scene: "🌷🌼🐝🌷🌼", card: "stitch", mark: "🌸"},
   summer:   {greet: "Hello summer!", accent: "#f0a20f", accentText: "#3d2a00", hdr: "#fff4d1", hdrText: "#6b4a00", base: "#fffaf0", bg: "linear-gradient(#fffdf4,#e6f6fb)", p: "☀", po: .18,
              tiles: ["#ffd54f","#29b6f6","#f0a20f","#4dd0e1"], m: ["#fff3c2","#ffdd8a","#a8e3f5"], fx: "☀️", edge: "sea", parts: ["🫧", "rise", 10], corner: "☀️", glow: "#ffcc33", spin: true, scene: "🌴🏖️🐚🌴", card: "stitch", mark: "🐚",
              dk: {forceDark: true, accent: "#ffc94d", accentText: "#062a40", hdr: "linear-gradient(#0e6a8c,#0a4d6b)", hdrText: "#c9f3ff", base: "#062a40",   // dark mode = under the sea
@@ -67,7 +64,7 @@ const T = {
   autumn:   {greet: "Happy autumn!", accent: "#c8641e", hdr: "#f8eadb", hdrText: "#5a2e0e", base: "#fbf3e9", bg: "linear-gradient(#fffaf3,#f4e6d4)", p: "🍂", po: .2,
              tiles: ["#e07b39","#a0522d","#e9b44c","#7c4a2d"], m: ["#fbe3c4","#f2c79a","#e8a882"], fx: "🍂", edge: "garland", gar: "🍁🍂🍃", parts: ["🍂 🍁 🍃", "fall", 14], corner: "🌰", scene: "🍄🍂🦔🍂🍄", card: "stitch", mark: "🍁"},
   newyear:  {greet: "Happy New Year!", accent: "#c9a227", accentText: "#1b1b3a", hdr: "#1b1b3a", hdrText: "#f4d97b", base: "#f7f3e6", bg: "linear-gradient(#fbf8ee,#efe9d6)", p: "✦", po: .2,
-             tiles: ["#f4d97b","#c9a227","#8a8ad0","#f4d97b"], m: ["#f6ecc8","#e8d494","#d6caf0"], fx: "✨ 🥂 🎉", darkHdr: true, edge: "tinsel", parts: ["#f4d97b #ff6b9a #7fd3ff #b5ff8a", "fw", 9], corner: "🥂", scene: "🥂 ✨ 🥂", card: "gold", mark: "✦", logo: "glow", glow: "#f4d97b"},
+             tiles: ["#f4d97b","#c9a227","#8a8ad0","#f4d97b"], m: ["#f6ecc8","#e8d494","#d6caf0"], fx: "✨ 🥂 🎉", darkHdr: true, edge: "tinsel", parts: ["#f4d97b #ff6b9a #7fd3ff #b5ff8a", "fw", 9], corner: "🥂", scene: "🥂 ✨ 🥂", card: "gold", mark: "✦", logo: "glow", glow: "#f4d97b", stars: true},
   lunar:    {greet: "Happy Lunar New Year!", accent: "#c0392b", hdr: "#8f1d21", hdrText: "#f3d28b", base: "#fbf6ee", bg: "linear-gradient(#fbf6ee,#f5e9df)", p: "🏮", po: .12,
              tiles: ["#e9c46a","#c0392b","#e9c46a","#c0392b"], m: ["#f8ead3","#f1cfa8","#e9b0a4"], fx: "🧧", darkHdr: true, edge: "tinsel", hang: "🏮", hangGlow: "#ff7a4a", parts: ["✨", "twinkle", 12], corner: "🧧", glow: "#f3d28b", scene: "🧨🐉🧨", card: "gold", mark: "🧧"},
   valentine:{greet: "Happy Valentine's Day!", accent: "#e63970", hdr: "#ffe3ec", hdrText: "#7a1636", base: "#fff4f7", bg: "linear-gradient(#fff6f9,#ffe9f0)", p: "♥", po: .16,
@@ -75,21 +72,21 @@ const T = {
   ramadan:  {greet: "Ramadan Kareem", accent: "#d4a72c", accentText: "#14213d", hdr: "#14213d", hdrText: "#f5d68a", base: "#f2eff8", bg: "linear-gradient(#f6f4fb,#e9e4f5)", p: "✦", po: .2,
              tiles: ["#f5d68a","#3c4f7c","#d4a72c","#f5d68a"], m: ["#ece7f7","#dcd3ef","#f3e0aa"], fx: "🌙", darkHdr: true, edge: "arabesque", hang: "🏮", hangGlow: "#ffc84a", parts: ["✦ ✧ ⋆", "twinkle", 26], corner: "🌙", glow: "#f5d68a", scene: "🏮 🌙 🏮", card: "gold", mark: "✦", logo: "glow"},
   eidfitr:  {greet: "Eid Mubarak!", accent: "#1f9d6b", hdr: "#e4f5ec", hdrText: "#0f4d35", base: "#f6faf6", bg: "linear-gradient(#f7fcf9,#fbf4e2)", p: "✦", po: .2,
-             tiles: ["#e0b84a","#1f9d6b","#e0b84a","#1f9d6b"], m: ["#e3f4ea","#f5e6b3","#c5e8d3"], fx: "🌟", edge: "bunting", flags: ["#1f9d6b","#e0b84a","#ffffff"], hang: "🌟", hangGlow: "#e0b84a", parts: ["✨ 🎊", "fall", 12], corner: "🌙", glow: "#e0b84a", scene: "🍬🎁🍬", card: "gold", mark: "🌟"},
+             tiles: ["#e0b84a","#1f9d6b","#e0b84a","#1f9d6b"], m: ["#e3f4ea","#f5e6b3","#c5e8d3"], fx: "🌟", edge: "bunting", flags: ["#1f9d6b","#e0b84a","#ffffff"], hang: "🌟", hangGlow: "#e0b84a", parts: ["✨ 🎊", "fall", 12], corner: "🌙", glow: "#e0b84a", scene: "🍬🎁🍬", card: "gold", mark: "🌟", stars: true},
   pi:       {greet: "Happy Pi Day!", accent: "#6b4fd8", hdr: "#efeaff", hdrText: "#33227a", base: "#f8f6ff", bg: "linear-gradient(#fbfaff,#eee9ff)", p: "π", po: .2,
              tiles: ["#6b4fd8","#b5a6f0","#6b4fd8","#b5a6f0"], m: ["#efeaff","#ddd3ff","#c8bbf5"], fx: "🥧", edge: "ruler", parts: ["3 1 4 1 5 9 2 6 π", "float", 16], corner: "🥧", scene: "📐🥧📏", card: "stitch", mark: "π"},
   fools:    {greet: "Happy April Fools' Day!", accent: "#2f80c4", hdr: "#f1f1f1", hdrText: "#222", base: "#fff", bg: "#fff", p: "", tiles: ["#e67e22","gray","#2ecc71","#2ecc71"],
              m: ["#fff3a8","#ffcf8a","#ffb0a0"], fx: "🤡", edge: "bunting", flags: ["#e74c3c","#f1c40f","#3498db","#2ecc71"], parts: ["🙃", "float", 4], corner: "🤡", scene: "🃏🎈🃏", card: "stitch", mark: "?"},
   easter:   {greet: "Happy Easter!", accent: "#8e7cc3", hdr: "#f3eeff", hdrText: "#463a75", base: "#fbfaf4", bg: "linear-gradient(#fffef6,#f1edff)", p: "🥚", po: .14,
-             tiles: ["#ffe08a","#b8a9e8","#a8e6cf","#ffb7c5"], m: ["#fff6cf","#e4ddf7","#cdf0df"], fx: "🐣", edge: "grass", parts: ["🦋", "float", 7], corner: "🐇", scene: "🌷🥚🐣🥚🌷", card: "stitch", mark: "🥚"},
+             tiles: ["#ffe08a","#b8a9e8","#a8e6cf","#ffb7c5"], m: ["#fff6cf","#e4ddf7","#cdf0df"], fx: "🐣", edge: "eggs", parts: ["🦋", "float", 7], corner: "🐇", scene: "🌷🥚🐣🥚🌷", card: "stitch", mark: "🥚"},
   earth:    {greet: "Happy Earth Day!", accent: "#2e8b57", hdr: "#e3f4ea", hdrText: "#1c5435", base: "#f5fbf7", bg: "linear-gradient(#f6fcf8,#e5f2fa)", p: "🌱", po: .16,
              tiles: ["#2e8b57","#4fa3d9","#8bc34a","#2e8b57"], m: ["#e3f4ea","#d2eaf7","#dbf0c6"], fx: "🌱", edge: "grass", parts: ["🍃", "fall", 10], corner: "🌍", spin: true, scene: "🌳🌻🐞🌻🌳", card: "stitch", mark: "🌱"},
   eidadha:  {greet: "Eid al-Adha Mubarak!", accent: "#b8860b", hdr: "#f7f0dc", hdrText: "#5c4306", base: "#fdfaf2", bg: "linear-gradient(#fffdf6,#f2f7ec)", p: "✦", po: .2,
-             tiles: ["#b8860b","#2e7d5b","#e9c46a","#2e7d5b"], m: ["#f7efd8","#e6f0dc","#efdc9f"], fx: "🌟", edge: "bunting", flags: ["#b8860b","#2e7d5b","#e9c46a"], hang: "⭐", hangGlow: "#e9c46a", parts: ["✨", "twinkle", 14], corner: "🌙", glow: "#e9c46a", scene: "🐑🌴🐑", card: "gold", mark: "✦"},
+             tiles: ["#b8860b","#2e7d5b","#e9c46a","#2e7d5b"], m: ["#f7efd8","#e6f0dc","#efdc9f"], fx: "🌟", edge: "bunting", flags: ["#b8860b","#2e7d5b","#e9c46a"], hang: "⭐", hangGlow: "#e9c46a", parts: ["✨", "twinkle", 14], corner: "🌙", glow: "#e9c46a", scene: "🐑🌴🐑", card: "gold", mark: "✦", stars: true, dk: {parts: null}},
   halloween:{greet: "Happy Halloween!", accent: "#ff7518", accentText: "#111", hdr: "#161616", hdrText: "#ff9a4d", base: "#151317", bg: "linear-gradient(#141414,#1e1824)", p: "🦇", po: .12,
              tiles: ["#ff7518","#6a1b9a","#ff7518","#3a3a3a"], m: ["#3a2a1f","#56331a","#45204f"], fx: "🦇", forceDark: true, edge: "drip", hang: "🕷️", hangBob: true, parts: ["🦇", "fly", 6], corner: "🌕", glow: "#fff3c4", scene: "🎃🪦👻🪦🎃", card: "web", mark: "🕸", logo: "glow"},
   hanukkah: {greet: "Happy Hanukkah!", accent: "#1f5fbf", hdr: "#e6eefb", hdrText: "#173f7a", base: "#f6f9fe", bg: "linear-gradient(#f9fbff,#eaf0fb)", p: "✦", po: .18,
-             tiles: ["#1f5fbf","#c0c8d6","#1f5fbf","#c0c8d6"], m: ["#e8effb","#d4dff4","#c3d3ef"], fx: "✨", edge: "garland", gar: "🔹⚪✨", parts: ["✨", "twinkle", 16], corner: "🪙", glow: "#9cc1ff", scene: "🍩🪙🎁🪙🍩", card: "stitch", mark: "✦"},
+             tiles: ["#1f5fbf","#c0c8d6","#1f5fbf","#c0c8d6"], m: ["#e8effb","#d4dff4","#c3d3ef"], fx: "✨", edge: "garland", gar: "🔹⚪✨", parts: ["✨", "twinkle", 16], corner: "🕯️", glow: "#ffd98a", scene: "🍩🕯️🎁🕯️🍩", card: "stitch", mark: "✦"},
   christmas:{greet: "Merry Christmas!", accent: "#2f8f4e", hdr: "#b3202c", hdrText: "#fff", snow: "#7db4e0", base: "#f1f8fd", bg: "linear-gradient(#f5fbff,#e1eef9)", p: "❄", po: .2,   // winter's snow, dressed up
              tiles: ["#c62828","#2f8f4e","#6fb3e0","#f2c94c"], m: ["#fbe0de","#ddefe2","#cfe6f7"], fx: "🎁", darkHdr: true, edge: "snow", bulbs: ["#ffd84d","#4dd2ff","#7dff6b","#ff6b6b"], parts: ["❄ ❅ ❆", "fall", 22], corner: "⭐", glow: "#ffe066",
              scene: "🎁🎄⛄🎄🎁", card: "frost", mark: "🎄", logo: "snow", dk: {hdr: "#7d1822", snow: "#dcecf8", link: "#9fd3f0", dkBg: "radial-gradient(120% 70% at 50% 0%, #2c4d6b, #1e3549 75%)", dkBase: "#1e3549", dkCard: "#274259"}},
@@ -155,6 +152,22 @@ function stringEdge(t) {  // fairy lights, bunting or a garland strung under the
   return edge;
 }
 
+/* a night sky under the header in dark mode, leaving out every star that would sit behind text, tiles or cards */
+function stars(within) {
+  const sky = el("th-sky", document.body), top = document.querySelector("nav.header-bg").getBoundingClientRect().bottom + scrollY, taken = [];
+  const width = innerWidth; addEventListener("resize", () => innerWidth !== width && sky.remove());   // the text has moved
+  const walk = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT), range = document.createRange();
+  for (let n; (n = walk.nextNode());) if (n.textContent.trim()) { range.selectNodeContents(n); taken.push(...range.getClientRects()); }
+  document.querySelectorAll("main :is(.btn_, .card, .shadow, input, img, svg)").forEach(e => taken.push(e.getBoundingClientRect()));
+  for (let i = 0; i < Math.min(160, innerWidth / 6); i++) {
+    const x = within(rnd(1, 99)) * innerWidth / 100, y = top + 14 + 250 * Math.random() ** 1.6, big = Math.random() < .18;
+    if (taken.some(r => x > r.left - 14 && x < r.right + 14 && y - scrollY > r.top - 12 && y - scrollY < r.bottom + 12)) continue;
+    const s = document.createElement("i"); if (big) s.className = "big";
+    s.style.cssText = `left:${x / innerWidth * 100}%;top:${y}px;--s:${big ? rnd(7, 12) : rnd(1.5, 3)}px;animation-delay:${-rnd(0, 4)}s`;
+    sky.appendChild(s);
+  }
+}
+
 /* decorations for one look; half: undefined = whole page, "a" = left side of a blend, "b" = right side */
 function decorate(t, gamePage, half) {
   const nav = document.querySelector("nav.header-bg"), footer = document.querySelector(".footer");
@@ -179,7 +192,8 @@ function decorate(t, gamePage, half) {
   }
   if (t.corner && !half) { const c = el("th-corner" + (t.spin ? " spin" : ""), nav, "span"); c.textContent = t.corner; }
   if (footer && t.scene) { const s = tag(el("th-scene", footer)); s.textContent = t.scene; if (half) s.style.left = half === "a" ? "36%" : "66%"; }
-  if (footer && ["snow", "grass"].includes(t.edge)) tag(el("th-fedge " + t.edge, footer));
+  if (footer && ["snow", "grass", "blossom", "eggs"].includes(t.edge)) tag(el("th-fedge " + t.edge, footer));
+  if (t.stars && dark) stars(within);
   if (t.parts) {
     const box = document.querySelector(".th-parts") || el("th-parts", document.body);
     const [chars, anim, n] = t.parts, count = Math.round(n * (gamePage ? .45 : 1) * (half ? .6 : 1));
@@ -212,7 +226,7 @@ function sideCard(ts) {
                : t.phase === "after" ? `<div class="th-done">Challenge ended at ${t.have}/${t.need} · the look stays ${t.left} more day${t.left === 1 ? "" : "s"}</div>`
                : `<div class="th-bigbar"><i style="width:${Math.max(t.have / t.need * 100, 4)}%"></i></div><div class="th-meta"><span>${t.have}/${t.need}</span><span>ends ${t.ends}</span></div>`;
     return `<div class="th-mini" data-key="${t.key}" style="${vars}"><header>${t.emoji} ${title}<button title="Hide seasonal challenges" aria-label="Hide seasonal challenges">×</button></header>
-      <div class="th-rw"><span>${t.emoji}</span><div><b>${t.item}</b><small>${t.goal}</small></div></div>${body}</div>`;
+      <div class="th-rw">${t.art}<div><b>${t.item}</b><small>${t.goal}</small></div></div>${body}</div>`;
   }).join("");
   const tab = (t => { const p = pal(t);
     return `<div class="th-tab" style="--c-hdr:${p.hdr};--c-text:${p.hdrText}"><span>${t.emoji}</span>${t.phase === "before" ? countdown(t)[0] + "d" : t.guest ? "🎁" : t.earned || t.phase === "after" ? "✓" : t.have + "/" + t.need}${ts.length > 1 ? `<small>+${ts.length - 1}</small>` : ""}</div>`; })(ts[0]);
