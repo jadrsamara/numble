@@ -237,3 +237,10 @@ button.nb-react.on { border-color: #e67e22; background: rgba(230, 126, 34, .15);
 .fd-mode { display: inline-block; padding: 0 .55rem; border-radius: 1rem; background: #55acee; color: #fff; font-size: .8rem; line-height: 1.5; text-decoration: none; }
 .fd-easy { background: #2ecc71; } .fd-medium { background: #e67e22; } .fd-hard { background: #b30000; } .fd-daily { background: #8e44ad; }
 .fd-meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .2rem; color: var(--bs-secondary-color); }
+/* phones: more room while playing */
+@media (max-width: 600px) {
+  body:has(.numbers-row input:focus) .footer.fixed-bottom { display: none !important; }  /* the keyboard is up */
+  .game-2d #parent-div .row-item { min-height: 30px; padding: 3px; margin: 2px 4px 6px; font-size: .9rem; }
+  .game-2d #parent-div > p { margin: .5rem 0 0; font-size: .85rem; }
+  .game-2d #user-input .row-item { min-height: 36px; padding: 6px; margin: 3px 4px 7px; }
+}

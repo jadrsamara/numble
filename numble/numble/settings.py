@@ -53,10 +53,14 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "numble.middleware.stay_logged_in.StayLoggedInMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "numble.middleware.request_log.RequestLogMiddleware",
 ]
+
+# Log in once and stay logged in: 400 days is the longest browsers keep a cookie, and it is renewed monthly.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 400
 
 ROOT_URLCONF = "numble.urls"
 

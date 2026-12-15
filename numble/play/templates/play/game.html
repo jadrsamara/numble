@@ -63,7 +63,7 @@
             {% include "play/try_number.html" %}
             <div class="numbers-row">
                 {% for i in game_mode_range %}
-                <input type="number" id="input_cell{{i}}" name="input_cell{{i}}" maxlength="1" class="btn_ white  row-item"
+                <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="input_cell{{i}}" name="input_cell{{i}}" maxlength="1" class="btn_ white  row-item"
                     autofocus onfocus="this.select(); this.click();"
                     oninput="javascript: if (this.value.length >= this.maxLength) {this.value = this.value.slice(0, this.maxLength); this.nextElementSibling?.focus();}"
                     required>

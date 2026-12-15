@@ -7,7 +7,7 @@
 
 {% if error_message %}<p><strong>{{ error_message }}</strong></p>{% endif %}
 
-<div class="container">
+<div class="container game-2d">
 
     <br>
     <h3>Can you guess the two {{ game_mode_len }}-digit numbers in {{ GAME_TRIES_LIMIT }} tries?</h3>
@@ -75,7 +75,7 @@
                 {% if i == game.pivot %}
 
                 {% for j in game_mode_range %}
-                <input type="number" id="input_cell{{j}}" name="input_cell{{j}}" maxlength="1" class="btn_ white row-item user-input"
+                <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="input_cell{{j}}" name="input_cell{{j}}" maxlength="1" class="btn_ white row-item user-input"
                     autofocus onfocus="this.select(); this.click();"
                     oninput="javascript: if (this.value.length >= this.maxLength) {this.value = this.value.slice(0, this.maxLength); focusNextElement();}"
                     required>
@@ -84,7 +84,7 @@
 
                 {% for j in game_mode_range %}
                 {% if j == game.pivot %}
-                <input type="number" id="input_cell2_{{i}}" name="input_cell2_{{i}}" maxlength="1" class="btn_ white row-item user-input-vertical"
+                <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="input_cell2_{{i}}" name="input_cell2_{{i}}" maxlength="1" class="btn_ white row-item user-input-vertical"
                     autofocus onfocus="this.select(); this.click();"
                     oninput="javascript: if (this.value.length >= this.maxLength) {this.value = this.value.slice(0, this.maxLength); focusNextElement();}"
                     required>

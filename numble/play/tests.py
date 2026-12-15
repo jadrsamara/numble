@@ -152,6 +152,20 @@ class LoginTests(TestCase):
         response = self.client.get("/login/?next=/leaderboard/")
         self.assertEqual(response["Location"], "/leaderboard/")
 
+    def test_session_lasts_long_and_is_renewed(self):
+        self.client.post("/login/done/", {"username": "player1", "password": PASSWORD})
+        session = Session.objects.get(pk=self.client.session.session_key)
+        self.assertGreater(session.expire_date, timezone.now() + datetime.timedelta(days=390))
+        # an old session that is about to expire gets a fresh 400 days on the next visit, and stays logged in
+        data = session.get_decoded()
+        data["renewed"] = "2000-01"
+        session.session_data = Session.objects.encode(data)
+        session.expire_date = timezone.now() + datetime.timedelta(days=1)
+        session.save()
+        self.client.get("/")
+        self.assertGreater(Session.objects.get(pk=session.pk).expire_date, timezone.now() + datetime.timedelta(days=390))
+        self.assertIn("_auth_user_id", self.client.session)
+
 
 class ProfileTests(TestCase):
     def test_profile_pages(self):
