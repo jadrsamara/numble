@@ -305,6 +305,12 @@ class GameFlowTests(TestCase):
         self.assertEqual(game.number[game.pivot], game.number2[game.pivot])
         self.assertEqual(len(set(game.number2)), 4)
 
+    def test_2d_arrow_keys_know_the_shared_cell(self):
+        game = start_game(self.client, "2d")
+        page = self.client.get(f"/games/2d/{game.pk}/")
+        self.assertContains(page, f"var pivot = {game.pivot};")
+        self.assertContains(page, 'class="btn_ white row-item user-input-vertical"', count=3)
+
 
 class StreakAndStatsTests(TestCase):
     def test_first_win_starts_streak(self):
