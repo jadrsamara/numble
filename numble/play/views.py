@@ -48,8 +48,7 @@ GAME_TRIES_LIMIT = {
     'medium': 7, 
     'hard': 7, 
     'daily': 7, 
-    'blind': 12, 
-    '1v1': 7,
+    'blind': 12,
     '2d': 7,
 }
 GAME_TIMEOUT = 15
@@ -78,44 +77,6 @@ def about_view(request):
 @newrelic.agent.function_trace()
 def health_view(request):
     return HttpResponse("success")
-
-
-@newrelic.agent.function_trace()
-def switch_theme_view(request):
-
-    page = safe_redirect_target(request, request.META.get('HTTP_REFERER'), reverse(base_reverse))
-
-    # if 'dark_mode' not in request.session:
-    #     request.session['dark_mode'] = 'dark'
-    #     return HttpResponseRedirect(page)
-    
-    # if request.session['dark_mode'] == 'light':
-    #     request.session['dark_mode'] = 'dark'
-    # else:
-    #     request.session['dark_mode'] = 'light'
-
-    response = HttpResponseRedirect(page)
-
-    dark_mode = request.COOKIES.get('dark_mode')  # Returns None if the cookie is not set
-    if dark_mode:
-        if dark_mode == 'light':
-            mode = 'dark'
-        else:
-            mode = 'light'
-
-        response.set_cookie(
-            key='dark_mode',   # The name of the cookie
-            value=mode,      # The value of the cookie
-            httponly=True,     # Whether the cookie is accessible only by the server
-        )
-    else:
-        response.set_cookie(
-            key='dark_mode',   # The name of the cookie
-            value='dark',      # The value of the cookie
-            # httponly=True,     # Whether the cookie is accessible only by the server
-        )
-
-    return response
 
 
 # --- User Views ---
@@ -780,10 +741,6 @@ def leaderboard_view(request):
     template_name = "play/leaderboard.html"
 
     Leaderboard_game_modes = game_modes[:]
-    try:
-        Leaderboard_game_modes.remove('1v1')
-    except ValueError:
-        pass
 
     request_game_mode = request.GET.get('game_mode')
 

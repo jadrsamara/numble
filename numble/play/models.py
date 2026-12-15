@@ -6,6 +6,16 @@ from secrets import token_urlsafe
 import newrelic.agent
 
 
+GAME_MODES = {
+    "easy": "Easy Game Mode",
+    "medium": "Medium Game Mode",
+    "hard": "Hard Game Mode",
+    "daily": "Daily Numble",
+    "blind": "Blind Game Mode",
+    "2d": "2 Dimensional Game Mode",
+}
+
+
 class GameManager(models.Manager):
 
     @newrelic.agent.function_trace()
@@ -49,18 +59,7 @@ class Game(models.Model):
     expire_time = models.TimeField()
     expire_date = models.DateField()
     number_of_tries = models.IntegerField(default=0)
-    game_mode = models.CharField( 
-        max_length = 6,
-        choices = 
-        {
-            "easy": "Easy Game Mode",
-            "medium": "Medium Game Mode",
-            "hard": "Hard Game Mode",
-            "daily": "Daily Numble",
-            "blind": "Blind Game Mode",
-            "2d": "2 Dimensional Game Mode"
-        },
-    )
+    game_mode = models.CharField(max_length=6, choices=GAME_MODES)
     game_completed = models.BooleanField(default=False)
     number = models.CharField(max_length=10)
     number2 = models.CharField(max_length=10, null=True)
@@ -99,17 +98,7 @@ class LeaderboardManager(models.Manager):
 
 class Leaderboard(models.Model):
     rank = models.IntegerField()
-    game_mode = game_mode = models.CharField( 
-        max_length = 6,
-        choices = 
-        {
-            "easy": "Easy Game Mode",
-            "medium": "Medium Game Mode",
-            "hard": "Hard Game Mode",
-            "daily": "Daily Numble",
-            "ubest": "User's Best Game"
-        },
-    )
+    game_mode = models.CharField(max_length=6, choices=GAME_MODES)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
