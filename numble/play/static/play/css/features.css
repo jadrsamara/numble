@@ -244,3 +244,10 @@ button.nb-react.on { border-color: #e67e22; background: rgba(230, 126, 34, .15);
   .game-2d #parent-div > p { margin: .5rem 0 0; font-size: .85rem; }
   .game-2d #user-input .row-item { min-height: 36px; padding: 6px; margin: 3px 4px 7px; }
 }
+/* 2D: past tries as small crosses, three to a row; tap one to see it full size */
+.tries-2d { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 10px 22px; padding-top: 8px; border-top: 2px solid var(--bs-border-color); }
+.try-2d { cursor: pointer; text-align: center; }
+.try-2d small { color: var(--bs-secondary-color); font-size: .7rem; }
+.game-2d #parent-div .try-2d:not(.open) .row-item { min-width: 18px; min-height: 18px; width: 18px; height: 18px; padding: 0; margin: 1.5px; font-size: .62rem; line-height: 18px; border-radius: 3px; box-shadow: 0 2px 0 rgba(0,0,0,.3) !important; }
+.try-2d:not(.open) .btn_::before, .try-2d:not(.open) .btn_::after { display: none !important; }
+.try-2d.open { grid-column: 1 / -1; }

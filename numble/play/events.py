@@ -120,7 +120,8 @@ def label_year(key, start, end):
 
 
 def current(day=None):
-    """What runs on `day` (today): [{key, phase (before/during/after), start, end, year, spans}], the one to show first first.
+    """What runs on `day` (today): [{key, phase (before/during/after), start, end, year, spans}], the one to show first first:
+    holidays always before seasons, then running before countdown before week-after, then the shorter one.
     `spans` are every stretch of the event that counts for its challenge this year (Easter has two)."""
     day = day or today()
     found = {}
@@ -136,7 +137,7 @@ def current(day=None):
         spans = sorted({(s, e) for k, s, e in all_periods if k == key and label_year(k, s, e) == year})
         found[key] = {"key": key, "phase": phase, "start": start, "end": end, "year": year, "spans": spans}
     rank = {"during": 0, "before": 1, "after": 2}
-    return sorted(found.values(), key=lambda e: (rank[e["phase"]], e["key"] in SEASONS, e["end"] - e["start"]))
+    return sorted(found.values(), key=lambda e: (e["key"] in SEASONS, rank[e["phase"]], e["end"] - e["start"]))
 
 
 def progress(user, event):

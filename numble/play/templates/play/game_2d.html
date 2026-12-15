@@ -27,33 +27,7 @@
 
     {% include "play/fun_note.html" %}
     <div id="parent-div">
-        {% for game_try in game_tries_range %}
-        {% get_value_1d game_tries game_try as game_try_1 %}
-        {% get_value_1d game_tries2 game_try as game_try_2 %}
-        <p class="border-top border-2 mt-2">Try #{% increment game_try %}:</p>
-        {% for i in game_mode_range %}
-        <div class="numbers-row">
-            {% if i == game.pivot %}
-                {% for j in game_mode_range %}
-                    {% if j == game.pivot %}
-                    <button type="number" class="btn_ {% get_color_by_numbers game.number game.number2 game_try_1 j %} row-item center-logo">{% get_value_1d game_try_1 j %}</button>
-                    {% else %}
-                    <button type="number" class="btn_ {% get_color_by_number game.number game_try_1 j %} row-item center-logo">{% get_value_1d game_try_1 j %}</button>
-                    {% endif %}
-                {% endfor %}
-
-            {% else %}
-                {% for j in game_mode_range %}
-                    {% if j == game.pivot %}
-                    <button type="number" class="btn_ {% get_color_by_number game.number2 game_try_2 i %} row-item center-logo">{% get_value_1d game_try_2 i %}</button>
-                    {% else %}
-                    <button type="number" class="btn_ gray row-item center-logo" style="visibility: hidden;">-</button>
-                    {% endif %}
-                {% endfor %}
-            {% endif %}
-        </div>
-        {% endfor %}
-        {% endfor %}
+        {% include "play/tries_2d.html" %}
 
         {% if can_current_request_user_play %}
         <div class="border-top border-2 mt-4">Please enter try #{% increment game.number_of_tries %}:</div>
