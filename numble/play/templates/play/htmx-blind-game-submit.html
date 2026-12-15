@@ -1,6 +1,7 @@
 {% load static %}
 {% load custom_template_tags %}
 
+{% include "play/try_number.html" with oob=True %}
 <div id="parent-div">
     {% for i in game_tries_range %}
     <div class="numbers-row">

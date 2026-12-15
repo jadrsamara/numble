@@ -91,7 +91,7 @@
     <main role="main" class="justify-content-center">
         {% block content %}
         {% endblock %}
-        <script src="https://unpkg.com/htmx.org@1.1.0"></script>
+        <script src="{% static 'play/js/htmx.min.js' %}?v=2.0.11"></script>
         <script>
             document.body.addEventListener('htmx:configRequest', (event) => {
               event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
