@@ -2,6 +2,7 @@
 {% load custom_template_tags %}
 
 {% include "play/try_number.html" with oob=True %}
+{% include "play/badge_toast.html" %}
 <div id="parent-div">
     {% for game_try in game_tries_range %}
     {% get_value_1d game_tries game_try as game_try_1 %}

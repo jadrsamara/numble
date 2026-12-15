@@ -24,6 +24,7 @@ from secrets import token_urlsafe
 from custom_log_handler import redact_url
 
 from .models import Game, Leaderboard, Streak, ResetPassword, current_streak, dailies_won
+from . import achievements
 
 
 # OS-backed randomness for game numbers, so answers can't be predicted from previous games.
@@ -609,12 +610,18 @@ def game_forfeit_view(request, game_mode, game_id):
     logger_message = f'{game.game_mode} game lost'
     request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
 
-    # return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode":game_mode, "game_id":game_id}))
-    return htmx_game_submit(request, game)
+    return htmx_game_submit(request, game, new_badges=award_if_player(user, game))
+
+
+def award_if_player(user, game):
+    """Badges this finished game earned (guests don't collect badges)."""
+    if not game.game_completed or user.username == 'Anonymous':
+        return []
+    return achievements.award(user, game)
 
 
 @newrelic.agent.function_trace()
-def htmx_game_submit(request, game):
+def htmx_game_submit(request, game, new_badges=()):
 
     tries = []
     last_try = '0000'
@@ -655,6 +662,7 @@ def htmx_game_submit(request, game):
             "game": game,
             "game_last_try": last_try,
             "game_last_try2": last_try2,
+            "new_badges": new_badges,
         }
     )
 
@@ -727,8 +735,7 @@ def game_submit_view(request, game_mode, game_id):
     
     game.save()
 
-    # return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode":game_mode, "game_id":game_id}))
-    return htmx_game_submit(request, game)
+    return htmx_game_submit(request, game, new_badges=award_if_player(user, game))
 
 
 @newrelic.agent.function_trace()
@@ -760,10 +767,15 @@ def user_profile(request, username):
         "games_lost": games_lost,
     }
 
+    # the shared guest account collects no badges
+    found, stats = achievements.evaluate(profile_user) if profile_user.username != 'Anonymous' else ({}, {})
+
     return render(
         request,
         template_name,
         {
+            "badges": achievements.badges(found),
+            "badge_progress": achievements.progress(found, stats) if is_same_user else None,
             "is_same_user": is_same_user,
             "profile_user": profile_user,
             "game_history": game_history,

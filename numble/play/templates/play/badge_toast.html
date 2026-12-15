@@ -1,0 +1,8 @@
+{% if new_badges %}
+<div class="badge-toast" role="status">
+    <strong>New achievement{{ new_badges|length|pluralize }}!</strong>
+    {% for badge in new_badges %}
+    <div>{% include "play/badge.html" %} <small>{{ badge.text }}</small></div>
+    {% endfor %}
+</div>
+{% endif %}

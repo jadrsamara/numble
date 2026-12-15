@@ -58,6 +58,30 @@
         </div>
     </div>
 
+    <h3>Achievements</h3>
+    {% if badges %}
+    <div class="badge-list">
+        {% for badge in badges %}{% include "play/badge.html" %}{% endfor %}
+    </div>
+    {% else %}
+    <h5>No achievements yet</h5>
+    {% endif %}
+    {% if badge_progress %}
+    <details class="badge-progress">
+        <summary>All achievements and your progress</summary>
+        <table class="table table-sm">
+            {% for row in badge_progress %}
+            <tr>
+                <td>{{ row.icon }} {{ row.name }}{% if row.tier %} <span class="tier-dot tier-{{ row.tier }}" title="{{ row.tier }}"></span>{% endif %}</td>
+                <td>{{ row.what }}</td>
+                <td>{% if row.next %}{{ row.value }} / {{ row.next }} <small>for {{ row.next_tier }}</small>{% else %}all tiers earned{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </details>
+    {% endif %}
+    <br>
+
     <h3>Game History</h3>
     {% if not is_history_empty %}
     <h5>Last 5 games:</h5>

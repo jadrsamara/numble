@@ -1,0 +1,19 @@
+/* achievements */
+.badge-list { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .75rem; }
+.badge-chip {
+  display: inline-block; padding: .25rem .6rem; border-radius: 1rem; font-size: .9rem;
+  border: 2px solid; white-space: nowrap; color: #202020;
+}
+.tier-bronze { background: #f0d2b4; border-color: #cd7f32; }
+.tier-silver { background: #eceff1; border-color: #9ea7ad; }
+.tier-gold { background: #fff2b3; border-color: #e6b800; }
+.tier-legendary { background: linear-gradient(135deg, #e9d5ff, #fbcfe8); border-color: #9333ea; }
+.tier-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; border: 2px solid; }
+.badge-progress summary { cursor: pointer; margin-bottom: .5rem; }
+.badge-toast {
+  position: fixed; right: 1rem; bottom: 3.5rem; z-index: 1000; max-width: 22rem;
+  padding: .75rem 1rem; border-radius: .5rem; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color);
+  box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .2); animation: badge-toast 7s forwards;
+}
+.badge-toast div { margin-top: .4rem; }
+@keyframes badge-toast { 0% { opacity: 0; } 5%, 85% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
