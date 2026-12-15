@@ -106,7 +106,7 @@ html[data-skin=lunar] .btn_:not(.row-item)::after { content: "🧧"; position: a
 html[data-skin=valentine] .btn_.gray { background: linear-gradient(170deg, #a07c88, #86636f) !important; box-shadow: 0 5px 0 #866a74 !important; }
 html[data-skin=valentine] .btn_.green:nth-child(2n)::after, html[data-skin=valentine] .btn_.orange:nth-child(3n)::after { content: "♥"; position: absolute; top: 2px; right: 6px; font-size: 11px; color: rgba(255,255,255,.75); }
 html[data-skin=valentine] .btn_:not(.row-item):not(.gray) { animation: th-beat 1.8s infinite; }
-html[data-skin=valentine] h1.btn_::after { content: ""; position: absolute; left: calc(100% + 8px); top: -22px; width: 34px; height: 62px; background: var(--th-balloon) no-repeat center / contain; transform-origin: 50% 100%; animation: th-hswing 3s ease-in-out infinite alternate; }
+html[data-skin=valentine] h1.btn_::after { content: ""; position: absolute; left: calc(100% - 9px); top: -45px; width: 48px; height: 66px; background: var(--th-balloon) no-repeat; transform-origin: 7px 57px; animation: th-hswing 3s ease-in-out infinite alternate; }
 @keyframes th-beat { 10%, 30% { transform: scale(1.05); } 20%, 40% { transform: scale(1); } }
 
 /* RAMADAN / EIDS: night-blue grey with stars only along the top, gold rims */
