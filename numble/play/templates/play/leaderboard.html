@@ -19,18 +19,12 @@
             {% endfor %}
         </select>
     </div>
-    {% with month=this_month|yesno:"&period=month," friends=friends_only|yesno:"&friends=1," %}
-    <p style="text-align: center;" class="mb-1">
-        {% if this_month %}<a href="?game_mode={{ game_mode }}{{ friends }}">All time</a> · <b>This month</b>
-        {% else %}<b>All time</b> · <a href="?game_mode={{ game_mode }}&period=month{{ friends }}">This month</a>{% endif %}
-    </p>
     {% if user.is_authenticated %}
     <p style="text-align: center;">
-        {% if friends_only %}<a href="?game_mode={{ game_mode }}{{ month }}">Everyone</a> · <b>Friends</b>
-        {% else %}<b>Everyone</b> · <a href="?game_mode={{ game_mode }}&friends=1{{ month }}">Friends</a>{% endif %}
+        {% if friends_only %}<a href="?game_mode={{ game_mode }}">Everyone</a> · <b>Friends</b>
+        {% else %}<b>Everyone</b> · <a href="?game_mode={{ game_mode }}&friends=1">Friends</a>{% endif %}
     </p>
     {% endif %}
-    {% endwith %}
 
     <br>
 
@@ -76,7 +70,7 @@
         </table>
         {% else %}
         <br>
-        <h5 style="text-align: center;">{% if this_month %}No wins yet this month: be the first!{% else %}There are no games to be displayed{% endif %}</h5>
+        <h5 style="text-align: center;">There are no games to be displayed</h5>
         {% endif %}
     </div>
 </div>
@@ -85,7 +79,7 @@
     function redirect(selectObj) {
         let idx = selectObj.selectedIndex;
         let which = selectObj.options[idx].value;
-        location.replace(`{% url 'play:leaderboard_view' %}?game_mode=${which}{% if friends_only %}&friends=1{% endif %}{% if this_month %}&period=month{% endif %}`)
+        location.replace(`{% url 'play:leaderboard_view' %}?game_mode=${which}{% if friends_only %}&friends=1{% endif %}`)
     }
 </script>
 

@@ -150,7 +150,7 @@
 
     <div class="container d-flex align-items-center justify-content-center flex-column m-0 p-0">
         <a id="newgame" href="{% url 'play:play_view' %}"><h2 class="btn_ blue">Play again?</h2></a>
-        {% if game.user == request.user or request.user.is_anonymous and game.user.username == 'Anonymous' %}{% include "play/share.html" %}{% endif %}
+        {% if game.user == request.user %}{% include "play/challenge.html" %}{% endif %}
     </div>
 
     <script>

@@ -11,7 +11,6 @@ from django.db.models import F, Q
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from collections import Counter
-from types import SimpleNamespace
 import os
 import random as _random
 import datetime
@@ -397,16 +396,17 @@ def stats_view(request, username):
     spread = [{"tries": n, "count": counts[n], "percent": round(100 * counts[n] / most)}
               for n in range(1, GAME_TRIES_LIMIT[mode] + 1)]
 
-    # the last 26 weeks of dailies, a column per week starting on Monday
+    # the last 26 weeks of play, a column per week starting on Monday: the more wins that day, the greener
     today = timezone.now().date()
     start = today - datetime.timedelta(days=today.weekday() + 7 * 25)
-    dailies = {g.date: g.game_won for g in games if g.game_mode == "daily"}
-    calendar = [{"date": day, "won": dailies.get(day)}
+    played, wins = Counter(g.date for g in games), Counter(g.date for g in games if g.game_won)
+    calendar = [{"date": day, "played": played[day], "wins": wins[day], "today": day == today,
+                 "level": sum(wins[day] >= n for n in (1, 2, 4, 7))}
                 for day in (start + datetime.timedelta(days=n) for n in range((today - start).days + 1))]
 
     return render(request, "play/stats.html", {
         "profile_user": profile_user, "modes": modes, "mode": mode, "spread": spread, "calendar": calendar,
-        "daily_wins": sum(1 for day in calendar if day["won"]),
+        "days_played": sum(1 for day in calendar if day["played"]),
     })
 
 
@@ -1078,15 +1078,11 @@ def leaderboard_view(request):
         return top_games, request_game_mode
     
     top_games, request_game_mode = return_top_games(request_game_mode)
-    this_month = request.GET.get('period') == 'month'
-    if this_month:
-        top_games = month_board(request_game_mode)
 
     # friends only: you and the players you follow who follow you back (ranks stay the global ones)
     friends_only = request.GET.get('friends') == '1' and request.user.is_authenticated
     if friends_only:
-        friends = friend_ids(request.user) | {request.user.pk}
-        top_games = [entry for entry in top_games if entry.user.pk in friends]
+        top_games = top_games.filter(user_id__in=friend_ids(request.user) | {request.user.pk})
 
     top_games = sorted(list(top_games), key=lambda x: x.rank, reverse=False)
 
@@ -1103,25 +1099,9 @@ def leaderboard_view(request):
             "game_mode": request_game_mode,
             "other_modes": Leaderboard_game_modes,
             "friends_only": friends_only,
-            "this_month": this_month,
         }
     )
 
-
-def month_board(game_mode):
-    """This month's board: each player's best win since the 1st, ranked like the all-time one."""
-    games = (counted_games().filter(game_mode=game_mode, game_won=True, game_completed=True,
-                                 date__gte=timezone.now().date().replace(day=1))
-             .exclude(user__username='Anonymous').select_related('user__avatar')
-             .order_by('number_of_tries', 'duration', 'pk'))
-    board, seen = [], set()
-    for game in games:
-        if game.user_id not in seen:
-            seen.add(game.user_id)
-            board.append(SimpleNamespace(rank=len(board) + 1, user=game.user, game=game))
-            if len(board) == LEADERBOARD_SIZE:
-                break
-    return board
 
 
 @newrelic.agent.function_trace()

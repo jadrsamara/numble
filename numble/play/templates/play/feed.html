@@ -11,24 +11,32 @@
     {% if not follows_anyone %}
     <p>Follow players from their profile or the <a href="{% url 'play:leaderboard_view' %}">leaderboard</a> to see their games here.</p>
     {% endif %}
-    {% for item in items %}
-    <div class="person-row">
-        <a href="{% url 'play:user_profile' item.user.username %}">{% avatar item.user 32 "👤" %} {{ item.user.username }}</a>
-        {% if item.badge %}
-        <span>earned {% include "play/badge.html" with badge=item.badge inline=True %}</span>
-        {% elif item.game.game_won %}
-        <span>won <a href="{% url 'play:game_by_id_view' item.game.game_mode item.game.pk %}">{{ item.game.game_mode }}</a> in {{ item.game.number_of_tries }} 🎯 · {{ item.game.duration|convert_to_readable_time }} ⏲️</span>
-        {% else %}
-        <span>lost <a href="{% url 'play:game_by_id_view' item.game.game_mode item.game.pk %}">{{ item.game.game_mode }}</a> ({{ item.game.lose_reason }})</span>
-        {% endif %}
-        <span class="ms-auto d-flex align-items-center gap-2">
-            <small class="text-body-secondary" title="{{ item.when }}">{{ item.when|timesince }} ago</small>
-            {% include "play/clap.html" %}
-        </span>
+    <div class="fd-list">
+        {% for item in items %}
+        <div class="fd-item">
+            <a class="fd-avatar" href="{% url 'play:user_profile' item.user.username %}">{% avatar item.user 40 "👤" %}</a>
+            <div class="fd-body">
+                <div>
+                    <a class="fd-name" href="{% url 'play:user_profile' item.user.username %}">{{ item.user.username }}</a>
+                    {% if item.badge %}
+                    earned {% include "play/badge.html" with badge=item.badge inline=True %}
+                    {% else %}
+                    {% if item.game.game_won %}won{% else %}lost{% endif %}
+                    <a class="fd-mode fd-{{ item.game.game_mode }}" href="{% url 'play:game_by_id_view' item.game.game_mode item.game.pk %}">{{ item.game.game_mode }}</a>
+                    {% if item.game.game_won %}in {{ item.game.number_of_tries }} 🎯 · {{ item.game.duration|convert_to_readable_time }} 🏆
+                    {% else %}<small class="text-body-secondary">· {{ item.game.lose_reason }}</small>{% endif %}
+                    {% endif %}
+                </div>
+                <div class="fd-meta">
+                    <small title="{{ item.when }}">{{ item.when|timesince }} ago</small>
+                    {% include "play/clap.html" %}
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <p>Nothing in the last two weeks.</p>
+        {% endfor %}
     </div>
-    {% empty %}
-    <p>Nothing in the last two weeks.</p>
-    {% endfor %}
 </div>
 
 {% endblock %}

@@ -40,7 +40,7 @@
     <link rel="stylesheet" href="{% static 'play/css/style.css' %}?v=0.0.5">
     <link rel="stylesheet" href="{% static 'play/css/game.css' %}?v=0.0.3">
     <link rel="stylesheet" href="{% static 'play/css/profile.css' %}?v=0.0.1">
-    <link rel="stylesheet" href="{% static 'play/css/features.css' %}?v=13">
+    <link rel="stylesheet" href="{% static 'play/css/features.css' %}?v=14">
     <meta charset="utf-8">
     <meta name="description" content="Numble.One (نمبل) is a number guessing game like Wordle, offering normal play with visual hints, blind play, and daily challenges. Test your mind with visual cues and addictive gameplay!">
     <meta name="author" content="Jad Samara">
@@ -123,17 +123,18 @@
 
         <div class="dropup">
             <button class="nb-settings" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Settings" title="Settings">⚙️</button>
-            <div class="dropdown-menu dropdown-menu-end p-3">
-                <div class="form-check form-switch">
+            <div class="dropdown-menu dropdown-menu-end nb-prefs">
+                <h6 class="dropdown-header">Settings</h6>
+                <label class="nb-pref form-switch" for="nb-dark">
+                    <span>🌙 Dark mode</span>
                     <input class="form-check-input" type="checkbox" role="switch" id="nb-dark" {% if request.COOKIES.dark_mode == 'dark' %}checked{% endif %}
                         onchange="document.documentElement.setAttribute('data-bs-theme', this.checked ? 'dark' : 'light'); document.cookie = 'dark_mode=' + (this.checked ? 'dark' : 'light') + '; path=/; max-age=31536000';">
-                    <label class="form-check-label" for="nb-dark">🌙 Dark mode</label>
-                </div>
-                <div class="form-check form-switch mt-2">
+                </label>
+                <label class="nb-pref form-switch" for="nb-cb">
+                    <span>👁️ Colour-blind tiles<small>Blue instead of green</small></span>
                     <input class="form-check-input" type="checkbox" role="switch" id="nb-cb" {% if request.COOKIES.colour_blind %}checked{% endif %}
                         onchange="document.documentElement.toggleAttribute('data-cb', this.checked); document.cookie = 'colour_blind=' + (this.checked ? '1' : '') + '; path=/; max-age=31536000';">
-                    <label class="form-check-label" for="nb-cb">👁️ Colour-blind tiles <small class="d-block text-body-secondary">blue instead of green</small></label>
-                </div>
+                </label>
             </div>
         </div>
         
