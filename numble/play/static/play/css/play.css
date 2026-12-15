@@ -96,7 +96,7 @@
     .level-red-card {
         transition: all 800ms cubic-bezier(0.19, 1, 0.22, 1);
         background: rgb(185, 0, 0);
-        background: linear-gradient(0deg, rgba(255, 33, 33, 0.379) 0%, rgb(255, 0, 0) 100%);
+        background: linear-gradient(0deg, rgba(255, 80, 80, 0.379) 0%, rgb(255, 80, 80) 100%);
     }
 }
 

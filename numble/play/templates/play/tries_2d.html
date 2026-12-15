@@ -1,9 +1,9 @@
-{% load custom_template_tags %}{# Past 2D tries as small crosses, three to a row; tap one to see it full size. #}
+{% load custom_template_tags %}{# Past 2D tries as medium crosses in one row that scrolls sideways, opened at the latest try. #}
 {% if game_tries_range %}<div class="tries-2d">
     {% for game_try in game_tries_range %}
     {% get_value_1d game_tries game_try as game_try_1 %}
     {% get_value_1d game_tries2 game_try as game_try_2 %}
-    <div class="try-2d" role="button" tabindex="-1" title="Tap to enlarge" onclick="this.classList.toggle('open')">
+    <div class="try-2d">
     {% for i in game_mode_range %}
     <div class="numbers-row">
         {% for j in game_mode_range %}
@@ -22,4 +22,5 @@
     <small>#{% increment game_try %}</small>
     </div>
     {% endfor %}
-</div>{% endif %}
+</div>
+<script>document.querySelectorAll('.tries-2d').forEach(function (row) { row.scrollLeft = row.scrollWidth; });</script>{% endif %}

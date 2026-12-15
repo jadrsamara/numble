@@ -92,7 +92,7 @@ const T = {
              tiles: ["#1f5fbf","#c0c8d6","#1f5fbf","#c0c8d6"], m: ["#e8effb","#d4dff4","#c3d3ef"], fx: "✨", edge: "garland", gar: "🔹⚪✨", parts: ["✨", "twinkle", 16], corner: "🪙", glow: "#9cc1ff", scene: "🍩🪙🎁🪙🍩", card: "stitch", mark: "✦"},
   christmas:{greet: "Merry Christmas!", accent: "#2f8f4e", hdr: "#a61e2a", hdrText: "#fff", base: "#fbf8f2", bg: "linear-gradient(#fdfbf6,#f3efe6)", p: "❄", po: .18,
              tiles: ["#c62828","#2f8f4e","#f2c94c","#c62828"], m: ["#fbe7e4","#e1f0e4","#f6e3ad"], fx: "🎁", darkHdr: true, edge: "lights", bulbs: ["#ffd84d","#4dd2ff","#7dff6b","#ffffff"], parts: ["❄ ❅", "fall", 18], corner: "⭐", glow: "#ffe066",
-             scene: "🎁🎄⛄🎄🎁", card: "ribbon", mark: "🎄", logo: "snow", dk: {dkBg: "radial-gradient(120% 70% at 50% 0%, #2f6b47, #1c4430 70%, #15352a)", dkBase: "#1e4733", dkCard: "#183c2b"}},
+             scene: "🎁🎄⛄🎄🎁", card: "ribbon", mark: "🎄", logo: "snow", dk: {dkBg: "radial-gradient(120% 70% at 50% 0%, #24573a, #1c4430 70%, #15352a)", dkBase: "#1e4733", dkCard: "#183c2b"}},
   birthday: {greet: "Happy birthday, Numble!", accent: "#3a9bdc", hdr: "#fff4cc", hdrText: "#5a4500", base: "#fffdf5", bg: "linear-gradient(#fffdf5,#eef7ff)", p: "🎈", po: .12,
              tiles: ["#3a9bdc","#ffd166","#5fd3a8","#ff8a65"], m: ["#fff4cc","#d8ecfb","#d5f5e8"], fx: "🎈", edge: "bunting", flags: ["#3a9bdc","#ffd166","#5fd3a8","#ff8a65"], hang: "🎈", hangBob: true, parts: ["🎊", "fall", 8], corner: "🎂", scene: "🎁🎂🎁", card: "stitch", mark: "🎂"},
   numbers:  {greet: "Happy Number Day!", accent: "#2f80c4", hdr: "#f1f1f1", hdrText: "#222", base: "#fff", bg: "#fff", p: "", tiles: ["#2ecc71","#e67e22","gray","#2ecc71"],
@@ -105,22 +105,36 @@ const setCookie = (name, value) => document.cookie = `${name}=${value}; path=/; 
 let dark = false;   // the player's own dark-mode setting, read on each apply
 const look = ev => { const t = {...T[ev.key], ...ev}; return dark && t.dk ? {...t, ...t.dk} : t; };   // some looks change in dark mode
 
+/* contrast helpers: move a colour toward black or white until text on it (or it on a background) reads at 4.5:1 */
+const rgb = h => h === "gray" ? [128, 128, 128] : [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lum = c => c.map(x => (x /= 255) <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+const ratio = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
+const blend = (a, p, b) => a.map((x, i) => x * p + b[i] * (1 - p));
+const hexOf = c => "#" + c.map(x => Math.round(x).toString(16).padStart(2, "0")).join("");
+function readable(c, other) {
+  let a = typeof c === "string" ? rgb(c) : c; const b = rgb(other), to = lum(b) > .3 ? [0, 0, 0] : [255, 255, 255];
+  for (let i = 0; i < 30 && ratio(a, b) < 4.6; i++) a = blend(a, .9, to);
+  return hexOf(a);
+}
+
 /* light or dark palette for one look; dark ones are tinted by the look instead of plain grey */
 function pal(t) {
-  const d = dark || t.forceDark, keepHdr = t.darkHdr || t.forceDark;
+  const d = dark || t.forceDark, keepHdr = t.darkHdr || t.forceDark, accentText = t.accentText || "#ffffff";
+  const base = d && !t.forceDark ? t.dkBase || mix(t.accent, 12, "#121418") : t.base;
+  const stops = (d ? (t.dkBg || "") + (t.dkBase || "") : "").match(/#[0-9a-f]{6}/gi) || [], lightest = stops.sort((a, b) => lum(rgb(b)) - lum(rgb(a)))[0] || "#2a2e35";
   return {
-    accent: t.accent, accentText: t.accentText || "#fff",
+    accent: readable(t.accent, accentText), accentText,   // buttons and chips keep their text readable
     hdr: d && !keepHdr ? mix(t.accent, 24, "#111418") : t.hdr, hdrText: d && !keepHdr ? mix(t.accent, 38, "#f3f3f3") : t.hdrText,
-    base: d && !t.forceDark ? t.dkBase || mix(t.accent, 12, "#121418") : t.base,
-    bg: d && !t.forceDark ? t.dkBg || `radial-gradient(120% 70% at 50% 0%, ${mix(t.accent, 18, "#15181d")}, #0e1013 75%)` : t.bg,
+    base, bg: d && !t.forceDark ? t.dkBg || `radial-gradient(120% 70% at 50% 0%, ${mix(t.accent, 18, "#15181d")}, #0e1013 75%)` : t.bg,
     pat: pat(t.p, d ? .1 : (t.po || .2)), card: d ? t.dkCard || mix(t.accent, 9, "#1b1e23") : "rgba(255,255,255,.9)",
-    link: d ? mix(t.accent, 60, "white") : mix(t.accent, 55, "black"),
-    m: d && !t.forceDark ? [t.tiles[0], t.tiles[2], t.tiles[1]].map(c => mix(c, 60, "#16181c")) : t.m,   // the look's own colours, deepened
+    panel: d ? t.dkCard || mix(t.accent, 9, "#1b1e23") : mix(t.accent, 5, "#eceef1"),   // solid grey cards: badges, profile, history
+    link: readable(t.accent, d ? lightest : "#e4e6ea"),   // checked against the lightest part of the page
+    m: d && !t.forceDark ? [t.tiles[0], t.tiles[2], t.tiles[1]].map(c => readable(blend(rgb(c), .6, [22, 24, 28]), "#f1f1f1")) : t.m,   // the look's own colours, deepened
     toggler: d ? "brightness(1.8)" : keepHdr ? "invert(1)" : "none",
   };
 }
 const cssVars = (t, p) => ({"--th-accent": p.accent, "--th-accent-dark": mix(p.accent, 72, "black"), "--th-accent-text": p.accentText, "--th-hdr": p.hdr, "--th-hdr-text": p.hdrText,
-  "--th-bg": p.bg, "--th-pat": p.pat, "--th-card": p.card, "--th-link": p.link, "--th-t1": t.tiles[0], "--th-t2": t.tiles[1], "--th-t3": t.tiles[2], "--th-t4": t.tiles[3],
+  "--th-bg": p.bg, "--th-pat": p.pat, "--th-card": p.card, "--th-panel": p.panel, "--th-link": p.link, "--th-t1": t.tiles[0], "--th-t2": t.tiles[1], "--th-t3": t.tiles[2], "--th-t4": t.tiles[3],
   "--th-m1": p.m[0], "--th-m2": p.m[1], "--th-m3": p.m[2], "--th-toggler": p.toggler, "--th-glow": t.glow || "transparent", "--th-mark": `"${t.mark || ""}"`});
 
 const rnd = (a, b) => a + Math.random() * (b - a);
