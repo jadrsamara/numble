@@ -1,0 +1,16 @@
+{% load custom_template_tags %}
+{# both 2D numbers, drawn as the same cross the tries use: the first across, the second down #}
+<strong>Correct numbers:</strong>
+{% for i in game_mode_range %}
+<div class="numbers-row answer-2d">
+    {% for j in game_mode_range %}
+    {% if i == game.pivot %}
+    <button class="btn_ yellow row-item center-logo" disabled>{% get_value_1d game.number j %}</button>
+    {% elif j == game.pivot %}
+    <button class="btn_ yellow row-item center-logo" disabled>{% get_value_1d game.number2 i %}</button>
+    {% else %}
+    <button class="btn_ row-item center-logo" style="visibility: hidden;" disabled>-</button>
+    {% endif %}
+    {% endfor %}
+</div>
+{% endfor %}

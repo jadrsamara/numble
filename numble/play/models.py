@@ -166,6 +166,16 @@ class Streak(models.Model):
         super().delete(*args, **kwargs)
 
 
+def current_streak(user):
+    """A streak's date is the day it must be extended by; once that day has passed it is 0."""
+    streak = Streak.objects.filter(user=user).first()
+    return streak.streak if streak and streak.date >= timezone.now().date() else 0
+
+
+def dailies_won(user):
+    return Game.objects.filter(user=user, game_mode='daily', game_won=True).count()
+
+
 class ResetPasswordManager(models.Manager):
 
     @newrelic.agent.function_trace()

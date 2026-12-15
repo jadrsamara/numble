@@ -108,13 +108,8 @@
 
     {% if game.game_completed %}
     {% if not game.game_won %}
-    <strong>Correct number:</strong>
-    <div class="numbers-row">
-        {% for i in game_mode_range %}
-        <input type="number" id="cell{{i}}{{j}}" name="cell{{i}}{{j}}" maxlength="1" class="btn_ yellow row-item"
-            value="{% get_value_1d game.number i %}" disabled>
-        {% endfor %}
-    </div>
+    {% include "play/answer_2d.html" %}
+
     <br>
 
     {% else %}
