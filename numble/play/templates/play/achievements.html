@@ -11,7 +11,7 @@
     {% if not rows %}<h5>No achievements yet</h5>{% endif %}
     <div class="nb-grid">
         {% for row in rows %}
-        <div class="nb-card{% if not row.tier %} nb-card-locked{% endif %}">
+        <a class="nb-card{% if not row.tier %} nb-card-locked{% endif %}" href="{% url 'play:achievement_view' profile_user.username row.code %}">
             {% if row.tier %}{% badge_svg row.code row.tier 64 %}{% else %}{% badge_svg row.code row.shown_tier 64 True %}{% endif %}
             <b>{{ row.name }}</b>
             {% if row.tier %}<small class="nb-tier nb-text-{{ row.tier }}">{{ row.tier }}</small>{% endif %}
@@ -24,7 +24,7 @@
             <small>All tiers earned</small>
             {% endif %}
             {% endif %}
-        </div>
+        </a>
         {% endfor %}
     </div>
 </div>

@@ -347,6 +347,25 @@ def achievements_view(request, username):
     })
 
 
+@newrelic.agent.function_trace()
+def achievement_view(request, username, code):
+    """One achievement: what it is, every tier, what each unlocks, and (on your own page) your progress."""
+    profile_user = get_object_or_404(User, username=username)
+    if code not in achievements.FAMILY:
+        return HttpResponseNotFound()
+    found, stats = achievements.evaluate(profile_user) if username != 'Anonymous' else ({}, {})
+    family = achievements.detail(code, found, stats)
+    parts = avatars.unlocks(code)
+    dates = dict(Achievement.objects.filter(user=profile_user, code=code).values_list("tier", "earned_at"))
+    for tier in family["tiers"]:
+        tier.update(unlocks=parts.get(tier["tier"], []), earned_at=dates.get(tier["tier"]))
+    return render(request, "play/achievement.html", {
+        "profile_user": profile_user,
+        "family": family,
+        "is_same_user": request.user == profile_user,
+    })
+
+
 @require_http_methods(["POST"])
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()

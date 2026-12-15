@@ -50,6 +50,36 @@ FAMILIES = [
     ("regular", "Regular", "days played", [7, 30, 100, 365, 1000]),
 ]
 FAMILY = {f[0]: f for f in FAMILIES}
+# a line about each achievement for its own page
+ABOUT = {
+    "flawless": "Win hard mode in 4 tries or fewer and in under a minute: speed and precision on the toughest board.",
+    "lucky": "Guess the number on your very first try. Pure luck, and it only has to happen once.",
+    "lightning": "Win any game in under 30 seconds. Think fast, type faster.",
+    "hard_fast": "Win hard mode in under 90 seconds.",
+    "sharpshooter": "Win any game in 3 tries or fewer.",
+    "hard_precision": "Win hard mode in 4 tries or fewer: crack the hardest numbers with almost no guesses.",
+    "blind_instinct": "Win blind mode in 6 tries or fewer, working from feel alone.",
+    "vision_2d": "Win 2D mode in 4 tries or fewer.",
+    "unbeaten": "Win games one after another without a single loss. One loss starts the count again.",
+    "podium": "Climb any leaderboard: into the top 10, the top 3, then all the way to #1.",
+    "reign": "Hold #1 on a leaderboard. Every day you stay on top counts, on every board you lead.",
+    "collector": "Be on the leaderboards of several modes at the same time.",
+    "perfect_month": "Win the daily on every single day of a calendar month.",
+    "popular": "Get other players to follow you.",
+    "on_fire": "Win at least one game every day, day after day. Miss a day and the run starts again.",
+    "daily_run": "Win the daily puzzle day after day without missing one.",
+    "dailies": "Win daily puzzles. Every one counts, in a row or not.",
+    "all_rounder": "Win in every mode. This counts your wins in the mode you've won least.",
+    "hard_wins": "Win games in hard mode.",
+    "blind_wins": "Win games in blind mode.",
+    "wins_2d": "Win games in 2D mode.",
+    "medium_wins": "Win games in medium mode.",
+    "marathon": "Win lots of games in a single day.",
+    "quick": "Win any game in under a minute.",
+    "wins": "Win games, in any mode.",
+    "veteran": "Play games, win or lose.",
+    "regular": "Play on different days. Every day you play at least one game counts.",
+}
 LOWER_IS_BETTER = {"podium"}
 
 logger = logging.getLogger("django")
@@ -204,6 +234,23 @@ def badges(keys, best_only=True):
         seen = set()
         keys = [k for k in keys if not (k[0] in seen or seen.add(k[0]))]
     return [badge(code, tier) for code, tier in keys]
+
+
+def detail(code, found, stats):
+    """One achievement tier by tier: what each tier needs, whether it's earned, and how far along the player is."""
+    _, name, what, thresholds = FAMILY[code]
+    value = stats.get(code) or 0
+    lower = code in LOWER_IS_BETTER
+    tiers = []
+    for tier, goal in zip(TIERS, thresholds):
+        if goal is not None:
+            earned = (code, tier) in found
+            percent = 100 if earned else (None if lower else min(99, 100 * value // goal))
+            tiers.append({**badge(code, tier), "earned": earned, "goal": f"#{goal}" if lower else goal, "percent": percent})
+    best = [t["tier"] for t in tiers if t["earned"]]
+    return {"code": code, "name": name, "what": what, "about": ABOUT[code], "tiers": tiers,
+            "value": (f"#{value}" if value else "unranked") if lower else value,
+            "tier": best[-1] if best else None, "shown_tier": best[-1] if best else tiers[0]["tier"]}
 
 
 def progress(found, stats):

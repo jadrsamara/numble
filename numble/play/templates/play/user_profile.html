@@ -70,7 +70,7 @@
     </div>
     {% if badges %}
     <div class="badge-list">
-        {% for badge in badges %}{% include "play/badge.html" %}{% endfor %}
+        {% for badge in badges %}<a href="{% url 'play:achievement_view' profile_user.username badge.code %}">{% include "play/badge.html" %}</a>{% endfor %}
     </div>
     {% else %}
     <h5>No achievements yet</h5>

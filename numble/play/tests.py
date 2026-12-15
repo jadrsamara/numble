@@ -509,6 +509,20 @@ class AchievementTests(TestCase):
         self.assertIn(("reign", "silver"), self.earned())
         self.assertEqual(achievements.evaluate(rival)[1]["reign"], 10)
 
+    def test_achievement_page_shows_tiers_progress_and_unlocks(self):
+        past_game(self.user, "easy")  # Winner bronze
+        own = self.client.get("/user/player1/achievements/wins/")
+        self.assertContains(own, achievements.ABOUT["wins"])
+        self.assertContains(own, "✓ Earned")
+        self.assertContains(own, "1 / 100")  # progress to silver
+        self.assertContains(own, "Dragon")  # Winner gold unlocks the dragon pet
+        other = Client().get("/user/player1/achievements/wins/")
+        self.assertContains(other, "✓ Earned")
+        self.assertNotContains(other, "1 / 100")  # progress is only on your own page
+        self.assertEqual(self.client.get("/user/player1/achievements/nope/").status_code, 404)
+        self.assertContains(self.client.get("/user/player1/achievements/"), "/user/player1/achievements/wins/")
+        self.assertEqual(set(achievements.ABOUT), set(achievements.FAMILY))
+
     def test_mythic_tier_draws_and_shows(self):
         found = {("unbeaten", tier): None for tier in achievements.TIERS}
         with mock.patch.object(achievements, "evaluate", return_value=(found, {})):

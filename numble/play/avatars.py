@@ -45,6 +45,17 @@ def randomize(earned):
     return parts
 
 
+def unlocks(code):
+    """The avatar parts each tier of an achievement unlocks: {tier: [(label, section, thumbnail)]}."""
+    found = {}
+    for slot, options in PARTS.items():
+        for key, (label, _, badge) in options.items():
+            if badge and badge[0] == code:
+                thumb = svg({**DEFAULT, slot: key}, 56, FOCUS.get(slot, "0 0 64 64"), "avatar-thumb")
+                found.setdefault(badge[1], []).append((label, slot.replace("_", " ").capitalize(), thumb))
+    return found
+
+
 def is_dark(color):
     if not (isinstance(color, str) and HEX.fullmatch(color)):
         return True  # gradients and drawn backgrounds are rich and dark enough
