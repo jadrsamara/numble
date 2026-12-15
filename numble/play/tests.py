@@ -768,15 +768,16 @@ class AvatarTests(TestCase):
         self.assertContains(profile, '<svg class="avatar" width="80"')
         self.assertContains(profile, "Edit avatar")
         self.assertContains(profile, '<svg class="avatar" width="24"')  # header menu
-        self.assertContains(profile, '<svg class="avatar" width="30"')  # header on phones
+        self.assertContains(profile, '<svg class="avatar" width="22"')  # the menu's Profile row
         game = start_game(self.client, "easy")
         self.assertContains(win(self.client, game), '<svg class="avatar" width="18"')  # game stats
         self.assertContains(self.client.get(f"/games/easy/{game.pk}/"), '<svg class="avatar" width="18"')
         self.assertContains(self.client.get("/leaderboard/?game_mode=easy"), '<svg class="avatar" width="24"')
 
-    def test_players_without_avatar_look_as_before(self):
+    def test_players_without_avatar_get_their_initial(self):
         game = start_game(self.client, "easy")
-        self.assertContains(win(self.client, game), "👤 player1")
+        self.assertContains(win(self.client, game), '>P</span> player1')
+        self.assertContains(self.client.get("/user/player1/followers/"), 'class="nb-initial"')
         board = self.client.get("/leaderboard/?game_mode=easy").content.decode()
         self.assertNotIn('<svg class="avatar"', board)
 
@@ -939,14 +940,14 @@ class SocialTests(TestCase):
 
     def test_new_follower_marker_until_seen(self):
         self.follow(self.alice, "bobby")
-        self.assertContains(self.bob.get("/play/"), "🔔 1")
-        self.assertNotContains(self.alice.get("/play/"), "🔔")
+        self.assertContains(self.bob.get("/play/"), 'title="New followers">1<')
+        self.assertNotContains(self.alice.get("/play/"), "New followers")
         self.bob.get("/user/bobby/followers/")
-        self.assertNotContains(self.bob.get("/play/"), "🔔")
+        self.assertNotContains(self.bob.get("/play/"), "New followers")
         self.alice.get("/user/bobby/followers/")  # someone else looking doesn't mark it seen
         self.follow(logged_in_client("carol"), "bobby")
         self.alice.get("/user/bobby/followers/")
-        self.assertContains(self.bob.get("/play/"), "🔔 1")
+        self.assertContains(self.bob.get("/play/"), 'title="New followers">1<')
 
     def test_friends_leaderboard(self):
         carol = logged_in_client("carol")
@@ -1437,8 +1438,9 @@ class ChallengeTests(TestCase):
         self.assertNotEqual(start_game(self.bob, "2d"), game)  # normal 2D play doesn't resume the challenge
 
         response = win(self.bob, Game.objects.get(pk=game.pk))
-        self.assertContains(response, "⚔️ Challenge")
-        board = response.content.decode()
+        self.assertContains(response, "See how you did vs alice")
+        self.assertContains(self.alice.get(f"/games/2d/{self.original.pk}/"), "Challenge a friend · 1 played")
+        board = self.bob.get(f"/challenge/{game.pk}/results/").content.decode()
         self.assertLess(board.index("bobby</a>"), board.index("alice</a>"))  # 1 try beats 2
         bob = User.objects.get(username="bobby")
         self.assertFalse(Streak.objects.filter(user=bob).exists())
@@ -1506,6 +1508,19 @@ class ClapTests(TestCase):
         self.assertContains(self.bob.get("/feed/"), 'title="alice">👏 1')  # bobby sees his cheered items
         self.assertNotContains(self.clap(self.alice, game=self.game.pk), "👏 1")  # clapping again takes it back
         self.assertEqual(Reaction.objects.count(), 1)
+
+    def test_pick_another_emoji_and_the_owner_gets_a_dot(self):
+        self.assertContains(self.alice.get("/feed/"), 'class="dropdown-menu dropdown-menu-end nb-picker"')
+        self.clap(self.alice, game=self.game.pk, emoji="🔥")
+        self.assertContains(self.clap(logged_in_client("carol"), game=self.game.pk, emoji="🔥"), "🔥 2")
+        self.assertContains(self.clap(self.alice, game=self.game.pk, emoji="🤯"), "🤯 1")  # switching replaces hers
+        self.assertEqual(Reaction.objects.count(), 2)
+        self.assertEqual(self.clap(self.alice, game=self.game.pk, emoji="💩").status_code, 400)
+        self.assertContains(self.bob.get("/play/"), 'title="New reactions">2<')
+        self.assertContains(self.bob.get("/play/"), 'class="nb-ping"')
+        self.bob.get("/feed/")  # seen
+        self.assertNotContains(self.bob.get("/play/"), "New reactions")
+        self.assertContains(self.alice.get("/challenge/%d/results/" % self.game.pk), "Take the challenge")
 
     def test_no_clapping_for_yourself_or_unfinished_games(self):
         self.assertEqual(self.clap(self.bob, game=self.game.pk).status_code, 403)

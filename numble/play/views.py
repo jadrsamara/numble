@@ -24,7 +24,7 @@ from secrets import token_urlsafe
 
 from custom_log_handler import redact_url
 
-from .models import (Achievement, Avatar, Challenge, Follow, Game, Leaderboard, PastDaily, Reaction, Streak, ResetPassword,
+from .models import (Achievement, Avatar, Challenge, Follow, Game, Leaderboard, PastDaily, Reaction, Streak, ResetPassword, new_reactions,
                      counted_games, current_streak, dailies_won, friend_ids)
 from . import achievements, avatars
 
@@ -471,41 +471,46 @@ def feed_view(request):
                "clap": ("achievement", a.pk)} for a in badges]
     items.sort(key=lambda item: item["when"], reverse=True)
     items = items[:50]
-    add_claps(items, request.user)
-    return render(request, "play/feed.html", {"items": items, "follows_anyone": bool(followed)})
+    add_reactions(items, request.user)
+    new_reactions(request.user).update(seen=True)
+    return render(request, "play/feed.html", {"items": items, "follows_anyone": bool(followed), "emojis": Reaction.EMOJIS})
 
 
-def add_claps(items, user):
-    """Give each feed item the names of who clapped for it and whether `user` did."""
-    claps = Reaction.objects.filter(Q(game__in=[pk for kind, pk in (i["clap"] for i in items) if kind == "game"])
-                                    | Q(achievement__in=[pk for kind, pk in (i["clap"] for i in items) if kind == "achievement"]))
-    names = {}
-    for game_id, achievement_id, name in claps.values_list("game_id", "achievement_id", "user__username"):
-        names.setdefault(("game", game_id) if game_id else ("achievement", achievement_id), []).append(name)
+
+def add_reactions(items, user):
+    """Give each feed item its reactions, grouped by emoji (with who), and `user`'s own emoji."""
+    ids = {kind: [pk for k, pk in (i["clap"] for i in items) if k == kind] for kind in ("game", "achievement")}
+    found = {}
+    for game_id, achievement_id, emoji, name in (Reaction.objects.filter(Q(game__in=ids["game"]) | Q(achievement__in=ids["achievement"]))
+                                                 .values_list("game_id", "achievement_id", "emoji", "user__username")):
+        found.setdefault(("game", game_id) if game_id else ("achievement", achievement_id), []).append((emoji, name))
     for item in items:
-        item["claps"] = names.get(item["clap"], [])
-        item["clapped"] = user.username in item["claps"]
+        reactions = found.get(item["clap"], [])
+        item["mine"] = next((emoji for emoji, name in reactions if name == user.username), None)
+        item["reactions"] = [{"emoji": e, "names": [n for emoji, n in reactions if emoji == e]}
+                             for e in Reaction.EMOJIS if any(emoji == e for emoji, n in reactions)]
 
 
 @require_http_methods(["POST"])
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def clap_view(request):
-    """Give or take back your 👏 on someone else's finished game or badge; answers with the new button."""
+    """React to someone else's finished game or badge: the same emoji again takes it back. Answers with the new reactions."""
     kind = "game" if "game" in request.POST else "achievement"
-    pk = request.POST.get(kind, "")
-    if not pk.isdecimal():
+    pk, emoji = request.POST.get(kind, ""), request.POST.get("emoji", "👏")
+    if not pk.isdecimal() or emoji not in Reaction.EMOJIS:
         return HttpResponseBadRequest()
     target = get_object_or_404(Game.objects.filter(game_completed=True) if kind == "game" else Achievement.objects, pk=pk)
     if target.user == request.user:
         return HttpResponseForbidden()
-    clap, created = Reaction.objects.get_or_create(user=request.user, **{kind: target})
-    if not created:
-        clap.delete()
+    reaction = Reaction.objects.filter(user=request.user, **{kind: target}).first()
+    if reaction and reaction.emoji == emoji:
+        reaction.delete()
+    else:
+        Reaction.objects.update_or_create(user=request.user, **{kind: target}, defaults={"emoji": emoji, "seen": False})
     item = {"user": target.user, "clap": (kind, target.pk)}
-    add_claps([item], request.user)
-    return render(request, "play/clap.html", {"item": item})
-
+    add_reactions([item], request.user)
+    return render(request, "play/clap.html", {"item": item, "emojis": Reaction.EMOJIS})
 
 @newrelic.agent.function_trace()
 def logout_view(request):
@@ -651,10 +656,7 @@ def open_game(game):
 @newrelic.agent.function_trace()
 def challenge_view(request, game_id):
     """Play the same puzzle as a finished game, from a link its player shared (once per player)."""
-    original = get_object_or_404(Game, pk=game_id, game_completed=True, game_mode__in=CHALLENGE_MODES)
-    challenge = Challenge.objects.filter(game=original).first()
-    if challenge:  # a link shared from a challenge game points at the puzzle's first player
-        original = challenge.original
+    original = puzzle_original(game_id)
     if original.user == request.user:
         return open_game(original)
     game = Game.objects.filter(challenge__original=original, user=request.user).first()
@@ -666,6 +668,25 @@ def challenge_view(request, game_id):
         Challenge.objects.create(original=original, game=game)
     return open_game(game)
 
+
+def puzzle_original(game_id):
+    """The first finished game of a challenge puzzle, from any game played on it."""
+    game = get_object_or_404(Game, pk=game_id, game_completed=True, game_mode__in=CHALLENGE_MODES)
+    challenge = Challenge.objects.filter(game=game).select_related("original").first()
+    return challenge.original if challenge else game
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def challenge_board_view(request, game_id):
+    """A challenge puzzle's results, best first, with its link to send to friends."""
+    original = puzzle_original(game_id)
+    games = [original] + [c.game for c in original.challenges.select_related("game__user__avatar")]
+    games.sort(key=lambda g: (not g.game_won, not g.game_completed, g.number_of_tries, g.duration or datetime.timedelta.max))
+    return render(request, "play/challenge_board.html", {
+        "original": original, "games": games, "played": any(g.user == request.user for g in games),
+        "link": request.build_absolute_uri(reverse("play:challenge_view", args=[original.pk])),
+    })
 
 def archive_days():
     today = timezone.now().date()

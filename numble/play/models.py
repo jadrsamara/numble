@@ -198,10 +198,13 @@ class PastDaily(models.Model):
 
 
 class Reaction(models.Model):
-    """A 👏 from `user` on a feed item: a finished game or an earned badge."""
+    """`user`'s emoji on a feed item (a finished game or an earned badge): one each, from EMOJIS."""
+    EMOJIS = ["👏", "🔥", "🤯", "😂", "❤️"]
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     game = models.ForeignKey(Game, on_delete=models.CASCADE, null=True)
     achievement = models.ForeignKey(Achievement, on_delete=models.CASCADE, null=True)
+    emoji = models.CharField(max_length=8, default="👏")
+    seen = models.BooleanField(default=False)  # has the item's player seen it yet
 
     class Meta:
         constraints = [
@@ -213,6 +216,11 @@ class Reaction(models.Model):
 def counted_games():
     """Games that count for streaks, leaderboards, badges and stats: not past dailies or challenges."""
     return Game.objects.exclude(game_mode="past").filter(challenge__isnull=True)
+
+
+def new_reactions(user):
+    """Reactions on `user`'s games and badges that they haven't seen in the feed yet."""
+    return Reaction.objects.filter(models.Q(game__user=user) | models.Q(achievement__user=user), seen=False).exclude(user=user)
 
 
 def friend_ids(user):

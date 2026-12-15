@@ -1,24 +1,6 @@
-{% load custom_template_tags %}
-{# The player's own finished game: challenge a friend with the same puzzle, and see how challengers did. #}
+{# Under "Play again" on the player's own finished game: to the challenge page (send the puzzle to friends, see results). #}
 {% if user.is_authenticated and game.game_mode in "easy medium hard blind 2d" %}
-<button type="button" class="btn_ orange nb-share"
-    data-link="{{ request.scheme }}://{{ request.get_host }}{% url 'play:challenge_view' game.pk %}"
-    onclick="var b = this, t = '⚔️ Can you beat me at Numble? Same puzzle: ' + b.dataset.link;
-             if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({text: t}).catch(function () {});
-             else navigator.clipboard.writeText(t).then(function () { b.textContent = '✓ Link copied'; });">⚔️ Challenge a friend</button>
-{% endif %}
-
-{% challenge_board game as board %}
-{% if board %}
-<div class="nb-challenge">
-    <h5>⚔️ Challenge</h5>
-    <p><small>Everyone who played this puzzle, best first. Just for fun: challenge games don't count for streaks, leaderboards or badges.</small></p>
-    {% for g in board %}
-    <div class="person-row">
-        <b>{{ forloop.counter }}</b>
-        <a href="{% url 'play:user_profile' g.user.username %}">{% avatar g.user 28 "👤" %} {{ g.user.username }}</a>
-        <span class="ms-auto">{% if g.game_won %}won in {{ g.number_of_tries }} 🎯 · {{ g.duration|convert_to_readable_time }}{% elif g.game_completed %}lost{% else %}playing…{% endif %}</span>
-    </div>
-    {% endfor %}
-</div>
+<a class="nb-challenge-link" href="{% url 'play:challenge_board_view' game.pk %}">
+    {% if game.challenge %}⚔️ See how you did vs {{ game.challenge.original.user.username }}
+    {% else %}⚔️ Challenge a friend{% with n=game.challenges.count %}{% if n %} · {{ n }} played{% endif %}{% endwith %}{% endif %} →</a>
 {% endif %}

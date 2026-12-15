@@ -1,0 +1,37 @@
+{% extends "./base.html" %}
+{% block content %}
+{% load custom_template_tags %}
+
+<title>Numble - Challenge</title>
+
+<br>
+<div class="container nb-board-page">
+    <h2>⚔️ Challenge</h2>
+    <p>This {{ original.game_mode }} puzzle was first played by <a href="{% url 'play:user_profile' original.user.username %}">{{ original.user.username }}</a>.
+        Friends with the link play the same number. <small class="text-body-secondary">Just for fun: it doesn't count for streaks, leaderboards or badges.</small></p>
+
+    {% if played %}
+    <button type="button" class="btn_ orange nb-share" data-link="{{ link }}"
+        onclick="var b = this, t = '⚔️ Can you beat me at Numble? Same puzzle: ' + b.dataset.link;
+                 if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({text: t}).catch(function () {});
+                 else navigator.clipboard.writeText(t).then(function () { b.textContent = '✓ Link copied'; });">🔗 Send the challenge</button>
+    {% else %}
+    <a class="btn_ orange nb-share" href="{% url 'play:challenge_view' original.pk %}">⚔️ Take the challenge</a>
+    {% endif %}
+
+    <div class="nb-board">
+        {% for g in games %}
+        <div class="nb-board-row{% if g.user == request.user %} me{% endif %}">
+            <b class="nb-rank">{% if forloop.counter == 1 and g.game_won %}🥇{% elif forloop.counter == 2 and g.game_won %}🥈{% elif forloop.counter == 3 and g.game_won %}🥉{% else %}{{ forloop.counter }}{% endif %}</b>
+            <a href="{% url 'play:user_profile' g.user.username %}">{% avatar g.user 32 "👤" %}</a>
+            <a class="nb-board-name" href="{% url 'play:user_profile' g.user.username %}">{{ g.user.username }}</a>
+            <span class="ms-auto">{% if g.game_won %}{{ g.number_of_tries }} 🎯 · {{ g.duration|convert_to_readable_time }}{% elif g.game_completed %}<span class="text-body-secondary">lost</span>{% else %}<span class="text-body-secondary">playing…</span>{% endif %}</span>
+        </div>
+        {% endfor %}
+        {% if games|length == 1 %}<p class="text-body-secondary mt-2 mb-0"><small>Nobody has taken it on yet.</small></p>{% endif %}
+    </div>
+
+    <a class="nb-challenge-link" href="{% url 'play:play_view' %}">▶ Play another game</a>
+</div>
+
+{% endblock %}

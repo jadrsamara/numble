@@ -1,7 +1,22 @@
-{% if item.user != request.user %}
-<button type="button" class="nb-clap{% if item.clapped %} on{% endif %}" hx-post="{% url 'play:clap_view' %}"
-    hx-vals='{"{{ item.clap.0 }}": {{ item.clap.1 }}}' hx-swap="outerHTML"
-    title="{{ item.claps|join:', '|default:'Clap' }}" aria-pressed="{{ item.clapped|yesno:'true,false' }}">👏{% if item.claps %} {{ item.claps|length }}{% endif %}</button>
-{% elif item.claps %}
-<span class="nb-clap" title="{{ item.claps|join:', ' }}">👏 {{ item.claps|length }}</span>
-{% endif %}
+{# A feed item's reactions: tap one to react the same, or the grey + to pick from five. Your own items just show them. #}
+<div class="nb-reacts">
+    {% for r in item.reactions %}
+    {% if item.user != request.user %}
+    <button type="button" class="nb-react{% if r.emoji == item.mine %} on{% endif %}" title="{{ r.names|join:', ' }}"
+        hx-post="{% url 'play:clap_view' %}" hx-vals='{"{{ item.clap.0 }}": {{ item.clap.1 }}, "emoji": "{{ r.emoji }}"}' hx-target="closest .nb-reacts" hx-swap="outerHTML">{{ r.emoji }} {{ r.names|length }}</button>
+    {% else %}
+    <span class="nb-react" title="{{ r.names|join:', ' }}">{{ r.emoji }} {{ r.names|length }}</span>
+    {% endif %}
+    {% endfor %}
+    {% if item.user != request.user %}
+    <div class="dropdown">
+        <button type="button" class="nb-react nb-add" data-bs-toggle="dropdown" aria-expanded="false" title="React">☺<b>+</b></button>
+        <div class="dropdown-menu dropdown-menu-end nb-picker">
+            {% for emoji in emojis %}
+            <button type="button" class="{% if emoji == item.mine %}on{% endif %}" hx-post="{% url 'play:clap_view' %}"
+                hx-vals='{"{{ item.clap.0 }}": {{ item.clap.1 }}, "emoji": "{{ emoji }}"}' hx-target="closest .nb-reacts" hx-swap="outerHTML">{{ emoji }}</button>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>

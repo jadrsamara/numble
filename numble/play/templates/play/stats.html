@@ -40,7 +40,7 @@
         {% endfor %}
     </div>
 
-    <h4 class="mt-4">Activity <small class="text-body-secondary fs-6">{{ days_played }} day{{ days_played|pluralize }} played in the last 26 weeks</small></h4>
+    <h4 class="mt-4">All games <small class="text-body-secondary fs-6">{{ days_played }} day{{ days_played|pluralize }} played in the last 26 weeks</small></h4>
     <div class="st-calendar">
         {% for day in calendar %}<i class="{% if day.played %}l{{ day.level }}{% endif %}{% if day.today %} today{% endif %}"
             title="{{ day.date|date:'D M j' }}{% if day.today %} (today){% endif %}: {% if day.played %}{{ day.wins }} win{{ day.wins|pluralize }} in {{ day.played }} game{{ day.played|pluralize }}{% else %}not played{% endif %}"></i>{% endfor %}

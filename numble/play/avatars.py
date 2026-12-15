@@ -112,11 +112,15 @@ def svg(parts, size, box="0 0 64 64", css="avatar"):
 
 
 def of(user, size, fallback=""):
-    """The player's avatar, or `fallback` (escaped) if they haven't made one."""
+    """The player's avatar; without one, a coloured circle with their initial (`fallback` for guests, or nothing if empty)."""
     try:
         return svg(user.avatar.parts, size)
     except (AttributeError, ObjectDoesNotExist):  # a guest, or no avatar yet
-        return format_html("{}", fallback)
+        name = getattr(user, "username", "")
+        if not fallback or name in ("", "Anonymous"):
+            return format_html("{}", fallback)
+        return format_html('<span class="nb-initial" style="width:{}px;height:{}px;font-size:{}px;background:hsl({},50%,55%)">{}</span>',
+                           size, size, size * 9 // 20, sum(map(ord, name)) * 37 % 360, name[0].upper())
 
 
 def swatch(value):

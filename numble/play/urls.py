@@ -29,6 +29,7 @@ urlpatterns = [
     path("feed/", views.feed_view, name="feed_view"),
     path("feed/clap/", views.clap_view, name="clap_view"),
     path("challenge/<int:game_id>/", views.challenge_view, name="challenge_view"),
+    path("challenge/<int:game_id>/results/", views.challenge_board_view, name="challenge_board_view"),
     path("daily/archive/", views.daily_archive_view, name="daily_archive_view"),
     re_path(r"^daily/(?P<day>\d{4}-\d{2}-\d{2})/$", views.past_daily_view, name="past_daily_view"),
     path("account/edit/", views.edit_profile_view, name="edit_profile_view"),

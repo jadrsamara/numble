@@ -145,8 +145,11 @@ a.nb-card:hover { border-color: #3f6fd8; }
 .nb-links .nav-link.active { color: #3c93d5; font-weight: 600; }
 .nb-links .nb-play { background: #55acee; color: #fff; font-weight: 600; }
 .nb-links .nb-play:hover { background: #3c93d5; color: #fff; }
-.nb-me { position: relative; margin-right: .6rem; line-height: 0; }
-.nb-dot { position: absolute; top: -4px; right: -6px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: #e03131; color: #fff; font-size: 11px; line-height: 17px; text-align: center; }
+.nb-count { min-width: 18px; margin-left: .35rem; padding: 0 5px; border-radius: 9px; background: #e03131; color: #fff; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
+.dropdown-item { display: flex; align-items: center; gap: .4rem; }
+.navbar-toggler { position: relative; }
+.nb-ping { position: absolute; top: 4px; right: 4px; width: 11px; height: 11px; border: 2px solid var(--bs-body-bg); border-radius: 50%; background: #e03131; }
+.nb-initial { display: inline-flex; flex: none; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 600; line-height: 1; vertical-align: middle; }
 @media (max-width: 767.98px) {
     .nb-links { align-items: stretch; padding: .6rem 0 .3rem; }
     .nb-links .nav-link { justify-content: flex-start; padding: .65rem .8rem; }
@@ -188,9 +191,16 @@ a.nb-card:hover { border-color: #3f6fd8; }
 .st-calendar .today, .st-legend .today { outline: 2px solid #55acee; outline-offset: 1px; }
 .st-spread b, [data-cb] .st-spread b { box-shadow: none; }
 /* Challenge, past dailies and claps */
-.nb-share-row { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
-.nb-share-row .nb-share { margin: 0; }
-.nb-challenge { width: 100%; max-width: 460px; margin: 1.2rem auto 0; padding: .8rem 1rem; border: 1px solid var(--bs-border-color); border-radius: .8rem; text-align: left; }
+.nb-challenge-link { display: inline-block; margin-top: 1rem; padding: .5rem 1.1rem; border: 1px solid var(--bs-border-color); border-radius: 2rem; color: inherit; font-weight: 600; text-decoration: none; }
+.nb-challenge-link:hover { background: var(--bs-tertiary-bg); }
+#newgame:focus { outline: none; }  /* focused so Enter plays again; no box needed */
+.nb-board-page { max-width: 560px; }
+.nb-board { margin-top: 1.2rem; padding: .4rem; border: 1px solid var(--bs-border-color); border-radius: .8rem; }
+.nb-board-row { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; border-radius: .6rem; line-height: 0; }
+.nb-board-row > * { line-height: 1.5; }
+.nb-board-row.me { background: rgba(85, 172, 238, .12); }
+.nb-rank { width: 1.6rem; text-align: center; }
+.nb-board-name { font-weight: 600; text-decoration: none; }
 .nb-fun { padding: .5rem .8rem; border-radius: .6rem; background: rgba(85, 172, 238, .12); }
 .nb-archive-link { display: inline-block; margin-top: .4rem; font-size: .9rem; }
 .nb-archive { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .5rem; }
@@ -200,8 +210,15 @@ a.nb-card:hover { border-color: #3f6fd8; }
 [data-cb] .nb-archive a.won { border-color: #3b82f6; background: rgba(59, 130, 246, .12); }
 .nb-archive a.lost { opacity: .6; }
 .nb-archive small { opacity: .8; }
-.nb-clap { padding: .1rem .5rem; border: 1px solid var(--bs-border-color); border-radius: 1rem; background: none; color: inherit; font-size: .85rem; white-space: nowrap; }
-button.nb-clap.on { border-color: #e67e22; background: rgba(230, 126, 34, .15); }
+.nb-reacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem; }
+.nb-react { padding: .1rem .5rem; border: 1px solid var(--bs-border-color); border-radius: 1rem; background: none; color: inherit; font-size: .85rem; white-space: nowrap; }
+button.nb-react.on { border-color: #e67e22; background: rgba(230, 126, 34, .15); }
+.nb-add { border-color: transparent; background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
+.nb-add b { font-size: .75rem; }
+.nb-picker { min-width: 0; padding: .3rem; border-radius: 2rem; }
+.nb-picker.show { display: flex; gap: .15rem; }
+.nb-picker button { width: 2.3rem; height: 2.3rem; border: 0; border-radius: 50%; background: none; font-size: 1.3rem; line-height: 1; }
+.nb-picker button:hover, .nb-picker button.on { background: var(--bs-tertiary-bg); }
 /* Settings menu */
 .nb-settings { border-radius: 50%; }
 .nb-settings:hover { background: var(--bs-tertiary-bg); }

@@ -1,8 +1,7 @@
-import datetime
 from django import template
 import newrelic.agent
 
-from .. models import Challenge, Follow, Game, current_streak, dailies_won
+from .. models import Follow, Game, current_streak, dailies_won, new_reactions
 from .. import avatars, badge_art
 
 register = template.Library()
@@ -186,18 +185,6 @@ def convert_to_readable_time(time):
 
 
 @register.simple_tag
-def challenge_board(game):
-    """Everyone who played this puzzle through a challenge link, best first; empty if nobody did."""
-    challenge = Challenge.objects.filter(game=game).select_related("original__user__avatar").first()
-    original = challenge.original if challenge else game
-    games = [original] + [c.game for c in original.challenges.select_related("game__user__avatar")]
-    if len(games) == 1:
-        return []
-    return sorted(games, key=lambda g: (not g.game_won, not g.game_completed, g.number_of_tries,
-                                        g.duration or datetime.timedelta.max))
-
-
-@register.simple_tag
 def avatar(user, size=24, fallback=""):
     return avatars.of(user, size, fallback)
 
@@ -210,3 +197,8 @@ def badge_svg(code, tier, size=56, locked=False):
 @register.simple_tag
 def new_followers(user):
     return Follow.objects.filter(following=user, seen=False).count()
+
+
+@register.simple_tag
+def new_reaction_count(user):
+    return new_reactions(user).count()
