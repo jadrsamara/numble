@@ -20,6 +20,8 @@ urlpatterns = [
     # path("user/", views.user, name="user"), 
     re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/$", views.user_profile, name="user_profile"),
     path("account/edit/", views.edit_profile_view, name="edit_profile_view"),
+    path("account/avatar/", views.avatar_view, name="avatar_view"),
+    path("account/avatar/preview/", views.avatar_preview_view, name="avatar_preview_view"),
 
     path("signup/", views.signup_view, name="signup_view"),
     path("signup/done/", views.signup_done_view, name="signup_done_view"),

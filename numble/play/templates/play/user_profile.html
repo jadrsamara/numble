@@ -12,7 +12,12 @@
         <div class="card mb-3 border user_card">
             <div class="row no_card_flex_wrap">
                 <div class="col" style="text-align: right;">
+                    {% avatar profile_user 96 as profile_avatar %}
+                    {% if profile_avatar %}
+                    <span class="profile-avatar">{{ profile_avatar }}</span>
+                    {% else %}
                     <span style="font-size: 220%; line-height: 400%;">{{ profile_initials }}</span>
+                    {% endif %}
                 </div>
                 <div class="col">
                     <div class="card-body">
@@ -20,6 +25,7 @@
                         <p class="card-text">{{ profile_user.first_name }} {{ profile_user.last_name }}</p>
                         {% if profile_user == request.user %}
                         <a href="{% url 'play:edit_profile_view' %}" class="btn btn-sm btn-info" style="color: aliceblue;">Edit Profile</a>
+                        <a href="{% url 'play:avatar_view' %}" class="btn btn-sm btn-info" style="color: aliceblue;">{% if profile_avatar %}Edit avatar{% else %}Create your avatar{% endif %}</a>
                         {% endif %}
                         {% if profile_user != request.user %}
                         <a href="#" class="btn btn-sm btn-info" style="color: aliceblue;">{{ is_friend }}</a>

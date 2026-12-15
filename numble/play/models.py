@@ -167,6 +167,12 @@ class Achievement(models.Model):
         constraints = [models.UniqueConstraint(fields=["user", "code", "tier"], name="one_badge_per_tier")]
 
 
+class Avatar(models.Model):
+    """A player's avatar: the chosen part per slot; the parts are in avatars.py."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="avatar")
+    parts = models.JSONField(default=dict)
+
+
 def current_streak(user):
     """A streak's date is the day it must be extended by; once that day has passed it is 0."""
     streak = Streak.objects.filter(user=user).first()

@@ -2,6 +2,7 @@ from django import template
 import newrelic.agent
 
 from .. models import Game, current_streak, dailies_won
+from .. import avatars
 
 register = template.Library()
 
@@ -181,3 +182,8 @@ def pretty_time_delta(seconds):
 @newrelic.agent.function_trace()
 def convert_to_readable_time(time):    
     return pretty_time_delta(time.total_seconds())
+
+
+@register.simple_tag
+def avatar(user, size=24, fallback=""):
+    return avatars.of(user, size, fallback)

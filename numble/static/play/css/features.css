@@ -17,3 +17,8 @@
 }
 .badge-toast div { margin-top: .4rem; }
 @keyframes badge-toast { 0% { opacity: 0; } 5%, 85% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+
+/* avatars */
+.avatar { border-radius: 50%; vertical-align: middle; flex-shrink: 0; }
+.profile-avatar .avatar { margin-top: 1rem; }
+.avatar-preview .avatar { box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .15); }
