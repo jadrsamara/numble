@@ -80,13 +80,30 @@
     <h3>Game History</h3>
     {% if not is_history_empty %}
     <h5>Last 5 games:</h5>
-    <div class="gh-list">
+    <div class="card-group">
         {% for game in game_history %}
-        <a class="gh-row" href="{% url 'play:game_by_id_view' game_mode=game.game_mode game_id=game.pk %}" title="{{ game.date }} {{ game.start_time }}">
-            <span class="gh-mode gh-{{ game.game_mode }}">{{ game.game_mode }}</span>
-            <span class="gh-result">{% if game.game_won %}Won 🏆{% else %}Lost<small>{{ game.lose_reason }}</small>{% endif %}</span>
-            <span class="gh-meta">{{ game.number_of_tries }} 🎯 · {{ game.duration|convert_to_readable_time }} · {{ game.date|date:"M j" }}</span>
-        </a>
+        <div class="card text-center mb-3 border card_override">
+            <div class="card-body">
+                <span class="half-btn blue
+                {% if game.game_mode == 'easy' %}green{% endif %}
+                {% if game.game_mode == 'medium' %}orange{% endif %}
+                {% if game.game_mode == 'hard' %}red{% endif %}
+                no-bg-color" data-bs-toggle="tooltip" data-bs-placement="top" title="Game Mode">{{ game.game_mode }}</span>
+                <span class="half-btn blue no-bg-color
+                {% if game.game_won %}yellow{% else %}gray{% endif %}" data-bs-toggle="tooltip" data-bs-placement="top" title="Game Result">{% if game.game_won %}Won 🏆{% else %}Loss ❌{% endif %}</span>
+                {% if not game.game_won %}
+                <span class="half-btn gray no-bg-color" data-bs-toggle="tooltip" data-bs-placement="top" title="Loss reason">{{ game.lose_reason }}</span>
+                {% endif %}
+                <br>
+                <span class="half-btn blue no-bg-color" data-bs-toggle="tooltip" data-bs-placement="top" title="Number of Tries">{{ game.number_of_tries }} 🎯</span>
+                <span class="half-btn blue no-bg-color" data-bs-toggle="tooltip" data-bs-placement="top" title="Game Duration">{{ game.duration|convert_to_readable_time}} ⏲️</span>
+                <br>
+                <span class="half-btn blue no-bg-color ht" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ game.date }} {{ game.start_time }}">🗓️ {{ game.date }}</span>
+                <br>
+                <br>
+                <a href="{% url 'play:game_by_id_view' game_mode=game.game_mode game_id=game.pk %}" class="btn btn-primary">View Game</a>
+            </div>
+        </div>
         {% endfor %}
     </div>
     {% else %}

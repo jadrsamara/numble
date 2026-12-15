@@ -390,9 +390,10 @@ class EditProfileTests(TestCase):
         self.assertEqual(Client().post("/account/edit/", {"email": "x@example.com"}).status_code, 302)
 
     def test_profile_links_to_edit_only_for_its_owner(self):
-        self.assertContains(self.client.get("/user/player1/"), 'href="/account/edit/"')
+        button = 'href="/account/edit/" class="btn btn-sm btn-info"'
+        self.assertContains(self.client.get("/user/player1/"), button)
         logged_in_client("other")
-        self.assertNotContains(self.client.get("/user/other/"), 'href="/account/edit/"')
+        self.assertNotContains(self.client.get("/user/other/"), button)  # someone else's profile
 
     def test_form_is_prefilled(self):
         page = self.client.get("/account/edit/")
@@ -766,7 +767,8 @@ class AvatarTests(TestCase):
         profile = self.client.get("/user/player1/")
         self.assertContains(profile, '<svg class="avatar" width="80"')
         self.assertContains(profile, "Edit avatar")
-        self.assertContains(profile, '<svg class="avatar" width="22"')  # navbar
+        self.assertContains(profile, '<svg class="avatar" width="24"')  # header menu
+        self.assertContains(profile, '<svg class="avatar" width="30"')  # header on phones
         game = start_game(self.client, "easy")
         self.assertContains(win(self.client, game), '<svg class="avatar" width="18"')  # game stats
         self.assertContains(self.client.get(f"/games/easy/{game.pk}/"), '<svg class="avatar" width="18"')

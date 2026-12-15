@@ -133,12 +133,24 @@ a.nb-card:hover { border-color: #3f6fd8; }
 .person-row a { text-decoration: none; }
 .friend-tag { font-size: .8rem; padding: .1rem .5rem; border-radius: 1rem; background: #d6f5e3; color: #1e6b41; white-space: nowrap; }
 
-/* Profile game history: one tappable row per game. */
-.gh-list { display: grid; gap: .4rem; }
-.gh-row { display: flex; align-items: center; gap: .75rem; padding: .6rem .8rem; border: 1px solid var(--bs-border-color); border-radius: .6rem; color: inherit; text-decoration: none; }
-.gh-row:hover { background: var(--bs-tertiary-bg); }
-.gh-mode { min-width: 3.6rem; padding: .15rem .5rem; border-radius: 1rem; background: #55acee; color: #fff; font-size: .8rem; text-align: center; }
-.gh-easy { background: #2ecc71; } .gh-medium { background: #e67e22; } .gh-hard { background: #b30000; }
-.gh-result { flex: 1; line-height: 1.2; }
-.gh-result small { display: block; opacity: .6; }
-.gh-meta { font-size: .85rem; opacity: .75; white-space: nowrap; }
+/* Header: logo tiles, icon links with the current page marked; on phones the menu opens as rows. */
+.nb-nav { padding: .6rem 1rem; }
+.nb-brand { display: flex; align-items: center; gap: .55rem; font-weight: 600; }
+.nb-logo { display: inline-grid; grid-template-columns: repeat(2, 9px); gap: 2px; }
+.nb-logo i { width: 9px; height: 9px; border-radius: 2px; background: #2ecc71; }
+.nb-logo i:nth-child(2) { background: #e67e22; } .nb-logo i:nth-child(3) { background: gray; }
+.nb-links { gap: .25rem; align-items: center; }
+.nb-links .nav-link { display: flex; align-items: center; gap: .4rem; padding: .4rem .75rem; border-radius: .6rem; }
+.nb-links .nav-link:hover, .nb-links .nav-link.active { background: rgba(85, 172, 238, .15); }
+.nb-links .nav-link.active { color: #3c93d5; font-weight: 600; }
+.nb-links .nb-play { background: #55acee; color: #fff; font-weight: 600; }
+.nb-links .nb-play:hover { background: #3c93d5; color: #fff; }
+.nb-me { position: relative; margin-right: .6rem; line-height: 0; }
+.nb-dot { position: absolute; top: -4px; right: -6px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: #e03131; color: #fff; font-size: 11px; line-height: 17px; text-align: center; }
+@media (max-width: 767.98px) {
+    .nb-links { align-items: stretch; padding: .6rem 0 .3rem; }
+    .nb-links .nav-link { justify-content: flex-start; padding: .65rem .8rem; }
+    .nb-user > .dropdown-toggle { display: none; }
+    .nb-user .dropdown-menu { display: block; position: static; padding: .3rem 0 0; border: 0; border-top: 1px solid var(--bs-border-color); border-radius: 0; background: none; }
+    .nb-user .dropdown-item { padding: .65rem .8rem; border-radius: .6rem; }
+}

@@ -40,7 +40,7 @@
     <link rel="stylesheet" href="{% static 'play/css/style.css' %}?v=0.0.4">
     <link rel="stylesheet" href="{% static 'play/css/game.css' %}?v=0.0.3">
     <link rel="stylesheet" href="{% static 'play/css/profile.css' %}?v=0.0.1">
-    <link rel="stylesheet" href="{% static 'play/css/features.css' %}?v=10">
+    <link rel="stylesheet" href="{% static 'play/css/features.css' %}?v=11">
     <meta charset="utf-8">
     <meta name="description" content="Numble.One (نمبل) is a number guessing game like Wordle, offering normal play with visual hints, blind play, and daily challenges. Test your mind with visual cues and addictive gameplay!">
     <meta name="author" content="Jad Samara">
@@ -48,51 +48,48 @@
 
 <body>
     <header>
-        <nav class="navbar p-4 navbar-expand-md header-bg">
+        {% with page=request.resolver_match.url_name %}
+        <nav class="navbar navbar-expand-md header-bg nb-nav">
+            <a class="navbar-brand nb-brand" href="{% url 'play:index' %}"><span class="nb-logo"><i></i><i></i><i></i><i></i></span>Numble نمبل</a>
 
-            <a class="navbar-brand" href="{% url 'play:index' %}">Numble نمبل</a>
+            {% if user.is_authenticated %}
+            {% new_followers request.user as new_follower_count %}
+            <a class="nb-me d-md-none ms-auto" href="{% url 'play:user_profile' request.user.username %}" title="Your profile">{% avatar request.user 30 "👤" %}{% if new_follower_count %}<span class="nb-dot">{{ new_follower_count }}</span>{% endif %}</a>
+            {% endif %}
 
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarToggleExternalContent" 
-            aria-controls="navbarToggleExternalContent" aria-expanded="false" aria-label="Toggle navigation"
-            onclick="">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nb-menu"
+                aria-controls="nb-menu" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
-              </button>
+            </button>
 
-            <div class="navbar-collapse collapse justify-content-end" id="navbarToggleExternalContent">
-                <ul class="navbar-nav mr-auto">
-                    <li class="nav-item">
-                        <a class="nav-link blue me-2 ps-2 pe-2" style="box-shadow: none; color: aliceblue; border-radius: 10px;" href="{% url 'play:play_view' %}">Play</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'play:leaderboard_view' %}">Leaderboard</a>
-                    </li>
+            <div class="navbar-collapse collapse justify-content-end" id="nb-menu">
+                <ul class="navbar-nav nb-links">
+                    <li class="nav-item"><a class="nav-link nb-play" href="{% url 'play:play_view' %}">▶ Play</a></li>
+                    <li class="nav-item"><a class="nav-link {% if page == 'leaderboard_view' %}active{% endif %}" href="{% url 'play:leaderboard_view' %}">🏆 Leaderboard</a></li>
                     {% if user.is_authenticated %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'play:feed_view' %}">Feed</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'play:user_profile' request.user.username %}">{% avatar request.user 22 %} Account</a>
-                    </li>
-                    {% new_followers request.user as new_follower_count %}
+                    <li class="nav-item"><a class="nav-link {% if page == 'feed_view' %}active{% endif %}" href="{% url 'play:feed_view' %}">📰 Feed</a></li>
                     {% if new_follower_count %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'play:followers_view' request.user.username %}" title="New followers">🔔 {{ new_follower_count }}</a>
-                    </li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'play:followers_view' request.user.username %}">🔔 {{ new_follower_count }} new follower{{ new_follower_count|pluralize }}</a></li>
                     {% endif %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'play:logout_view' %}">Log out</a>
+                    <li class="nav-item dropdown nb-user">
+                        <a class="nav-link dropdown-toggle {% if page == 'user_profile' and profile_user == request.user %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">{% avatar request.user 24 "👤" %} {{ request.user.username }}</a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="{% url 'play:user_profile' request.user.username %}">👤 Profile</a></li>
+                            <li><a class="dropdown-item" href="{% url 'play:achievements_view' request.user.username %}">🏅 Achievements</a></li>
+                            <li><a class="dropdown-item" href="{% url 'play:avatar_view' %}">🎨 Edit avatar</a></li>
+                            <li><a class="dropdown-item" href="{% url 'play:edit_profile_view' %}">⚙️ Edit profile</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{% url 'play:logout_view' %}">↪ Log out</a></li>
+                        </ul>
                     </li>
                     {% else %}
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'play:signup_view' %}">Sign up</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{% url 'play:login_view' %}">Log in</a>
-                    </li>
+                    <li class="nav-item"><a class="nav-link {% if page == 'login_view' %}active{% endif %}" href="{% url 'play:login_view' %}">🔑 Log in</a></li>
+                    <li class="nav-item"><a class="nav-link {% if page == 'signup_view' %}active{% endif %}" href="{% url 'play:signup_view' %}">✨ Sign up</a></li>
                     {% endif %}
                 </ul>
             </div>
         </nav>
+        {% endwith %}
     </header>
 
     <main role="main" class="justify-content-center">
