@@ -1619,9 +1619,12 @@ class EventCalendarTests(TestCase):
 
     def test_what_runs_when(self):
         keys = lambda day: [(e["key"], e["phase"]) for e in events.current(day)]
-        self.assertEqual(keys(D(2026, 12, 15)), [("christmas", "before"), ("autumn", "during")])  # holidays always win over seasons
+        self.assertEqual(keys(D(2026, 12, 15)), [("christmas", "before")])  # a major holiday: countdown
+        self.assertEqual(keys(D(2026, 10, 5)), [("autumn", "during")])  # a season: its first two weeks only
+        self.assertEqual(keys(D(2026, 10, 6)), [])
         self.assertEqual(keys(D(2027, 2, 13))[:2], [("valentine", "during"), ("ramadan", "during")])  # the shorter one first
-        self.assertEqual(keys(D(2027, 3, 12))[:2], [("easter", "before"), ("eidfitr", "after")])  # countdown before week-after
+        self.assertEqual(keys(D(2027, 3, 12)), [("eidfitr", "after")])  # Easter and Ramadan: no countdown, no week after
+        self.assertEqual(keys(D(2027, 3, 27)), [("easter", "during"), ("spring", "during")])  # holidays before seasons
         self.assertEqual(keys(D(2026, 12, 25))[:2], [("christmas", "during"), ("winter", "during")])  # a holiday before the season
         self.assertIn(("christmas", "after"), keys(D(2027, 1, 10)))
         self.assertNotIn("pi", [k for k, _ in keys(D(2027, 3, 1))])  # one-day events get no countdown
@@ -1629,7 +1632,7 @@ class EventCalendarTests(TestCase):
         self.assertEqual(easter["phase"], "during")
         self.assertEqual(len(easter["spans"]), 2)  # Western and Orthodox Easter count toward one challenge
         self.assertEqual(easter["year"], "2027")
-        winter = [e for e in events.current(D(2027, 1, 5)) if e["key"] == "winter"][0]
+        winter = [e for e in events.current(D(2027, 1, 2)) if e["key"] == "winter"][0]
         self.assertEqual(winter["year"], "2027")
 
 

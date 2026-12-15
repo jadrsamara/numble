@@ -3,8 +3,8 @@ Seasons and holidays: when each runs (worked out from the calendar, no input nee
 and the badge + avatar item it gives. They can only be earned while the event runs and are kept forever.
 
 Days are UTC. Ramadan and the Eids follow the Umm al-Qura calendar (moon sighting can move them a day).
-Muslim and Christian holidays that last several days also get a 2-week countdown and an extra week after;
-their challenge counts only during the holiday itself. Western and Orthodox Easter both count, and
+Seasons run for their first two weeks. The biggest holidays (MAJOR) also get a 2-week countdown and an extra
+week after; their challenge counts only during the holiday itself. Western and Orthodox Easter both count, and
 Christmas runs from Western Christmas Eve to Orthodox Christmas (Jan 7).
 """
 import datetime
@@ -21,7 +21,7 @@ from .models import Achievement, Game, counted_games, friend_ids
 
 DAY = datetime.timedelta(days=1)
 LEAD, TAIL = 14, 7
-HOLIDAYS = {"ramadan", "eidfitr", "easter", "eidadha", "christmas"}  # these get the countdown and the week after
+MAJOR = {"christmas", "eidfitr", "eidadha"}  # these get the countdown and the week after
 ALL_MODES = ["easy", "medium", "hard", "blind", "2d"]
 
 # key: (name, emoji, colour, goal (kind, need, words), item (label, avatar slot, part key), badge name)
@@ -46,7 +46,7 @@ EVENTS = {
     "birthday": ("Numble's birthday", "🎂", "#3a9bdc", ("modes", ALL_MODES, "Win every mode once"), ("Birthday-cake hat", "hat", "ev_cake"), "Party Guest"),
     "numbers": ("Number Day", "🔢", "#55acee", ("tries_exact", 1, "Win in exactly 3 tries"), ("Glowing digits", "background", "ev_digits"), "Number Days"),
 }
-# seasons: the ones that bring the challenge until the next season starts; holidays show first when both run
+# holidays show first when one runs during a season
 SEASONS = {"winter", "spring", "summer", "autumn"}
 
 logger = logging.getLogger("django")
@@ -95,8 +95,8 @@ def periods(year):
     def days(start, n):
         return start, start + (n - 1) * DAY
 
-    out = [("winter", d(year, 12, 21), d(year + 1, 3, 19)), ("spring", d(year, 3, 20), d(year, 6, 20)),
-           ("summer", d(year, 6, 21), d(year, 9, 21)), ("autumn", d(year, 9, 22), d(year, 12, 20)),
+    out = [("winter", *days(d(year, 12, 21), 14)), ("spring", *days(d(year, 3, 20), 14)),
+           ("summer", *days(d(year, 6, 21), 14)), ("autumn", *days(d(year, 9, 22), 14)),
            ("newyear", d(year - 1, 12, 31), d(year, 1, 3)), ("lunar", *days(LunarDate(year, 1, 1).to_solar_date(), 7)),
            ("valentine", d(year, 2, 12), d(year, 2, 14)), ("pi", d(year, 3, 14), d(year, 3, 14)),
            ("fools", d(year, 4, 1), d(year, 4, 1)), ("earth", d(year, 4, 22), d(year, 4, 22)),
@@ -127,7 +127,7 @@ def current(day=None):
     found = {}
     all_periods = [p for year in (day.year - 1, day.year, day.year + 1) for p in periods(year)]
     for key, start, end in all_periods:
-        lead, tail = (LEAD, TAIL) if key in HOLIDAYS else (0, 0)
+        lead, tail = (LEAD, TAIL) if key in MAJOR else (0, 0)
         if not start - lead * DAY <= day <= end + tail * DAY:
             continue
         phase = "before" if day < start else "after" if day > end else "during"
