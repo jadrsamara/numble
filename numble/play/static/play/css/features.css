@@ -170,6 +170,8 @@ a.nb-card:hover { border-color: #3f6fd8; }
 [data-cb] .green-border { border-color: #3b82f6; box-shadow: 0 5px 0 0 #1d64d8; }
 [data-cb] .nb-logo i:first-child, [data-cb] .nb-logo i:last-child { background: #3b82f6; }
 .nb-share { margin-top: 0; }
+/* Game history: same rows in every card, "View Game" lined up at the bottom */
+.gh-body { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1.1rem; }
 /* Stats page */
 .st-table a { text-decoration: none; }
 .st-modes { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .6rem; }

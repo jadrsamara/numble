@@ -90,9 +90,9 @@ const T = {
              tiles: ["#ff7518","#6a1b9a","#ff7518","#3a3a3a"], m: ["#3a2a1f","#56331a","#45204f"], fx: "🦇", forceDark: true, edge: "drip", hang: "🕷️", hangBob: true, parts: ["🦇", "fly", 6], corner: "🌕", glow: "#fff3c4", scene: "🎃🪦👻🪦🎃", card: "web", mark: "🕸", logo: "glow"},
   hanukkah: {greet: "Happy Hanukkah!", accent: "#1f5fbf", hdr: "#e6eefb", hdrText: "#173f7a", base: "#f6f9fe", bg: "linear-gradient(#f9fbff,#eaf0fb)", p: "✦", po: .18,
              tiles: ["#1f5fbf","#c0c8d6","#1f5fbf","#c0c8d6"], m: ["#e8effb","#d4dff4","#c3d3ef"], fx: "✨", edge: "garland", gar: "🔹⚪✨", parts: ["✨", "twinkle", 16], corner: "🪙", glow: "#9cc1ff", scene: "🍩🪙🎁🪙🍩", card: "stitch", mark: "✦"},
-  christmas:{greet: "Merry Christmas!", accent: "#2f8f4e", hdr: "#a61e2a", hdrText: "#fff", base: "#fbf8f2", bg: "linear-gradient(#fdfbf6,#f3efe6)", p: "❄", po: .18,
-             tiles: ["#c62828","#2f8f4e","#f2c94c","#c62828"], m: ["#fbe7e4","#e1f0e4","#f6e3ad"], fx: "🎁", darkHdr: true, edge: "lights", bulbs: ["#ffd84d","#4dd2ff","#7dff6b","#ffffff"], parts: ["❄ ❅", "fall", 18], corner: "⭐", glow: "#ffe066",
-             scene: "🎁🎄⛄🎄🎁", card: "ribbon", mark: "🎄", logo: "snow", dk: {dkBg: "radial-gradient(120% 70% at 50% 0%, #24573a, #1c4430 70%, #15352a)", dkBase: "#1e4733", dkCard: "#183c2b"}},
+  christmas:{greet: "Merry Christmas!", accent: "#2f8f4e", hdr: "#b3202c", hdrText: "#fff", snow: "#7db4e0", base: "#f1f8fd", bg: "linear-gradient(#f5fbff,#e1eef9)", p: "❄", po: .2,   // winter's snow, dressed up
+             tiles: ["#c62828","#2f8f4e","#6fb3e0","#f2c94c"], m: ["#fbe0de","#ddefe2","#cfe6f7"], fx: "🎁", darkHdr: true, edge: "snow", bulbs: ["#ffd84d","#4dd2ff","#7dff6b","#ff6b6b"], parts: ["❄ ❅ ❆", "fall", 22], corner: "⭐", glow: "#ffe066",
+             scene: "🎁🎄⛄🎄🎁", card: "frost", mark: "🎄", logo: "snow", dk: {hdr: "#7d1822", snow: "#dcecf8", link: "#9fd3f0", dkBg: "radial-gradient(120% 70% at 50% 0%, #1c3348, #0f1720 75%)", dkBase: "#14202c", dkCard: "#1b2b3a"}},
   birthday: {greet: "Happy birthday, Numble!", accent: "#3a9bdc", hdr: "#fff4cc", hdrText: "#5a4500", base: "#fffdf5", bg: "linear-gradient(#fffdf5,#eef7ff)", p: "🎈", po: .12,
              tiles: ["#3a9bdc","#ffd166","#5fd3a8","#ff8a65"], m: ["#fff4cc","#d8ecfb","#d5f5e8"], fx: "🎈", edge: "bunting", flags: ["#3a9bdc","#ffd166","#5fd3a8","#ff8a65"], hang: "🎈", hangBob: true, parts: ["🎊", "fall", 8], corner: "🎂", scene: "🎁🎂🎁", card: "stitch", mark: "🎂"},
   numbers:  {greet: "Happy Number Day!", accent: "#2f80c4", hdr: "#f1f1f1", hdrText: "#222", base: "#fff", bg: "#fff", p: "", tiles: ["#2ecc71","#e67e22","gray","#2ecc71"],
@@ -128,7 +128,7 @@ function pal(t) {
     base, bg: d && !t.forceDark ? t.dkBg || `radial-gradient(120% 70% at 50% 0%, ${mix(t.accent, 18, "#15181d")}, #0e1013 75%)` : t.bg,
     pat: pat(t.p, d ? .1 : (t.po || .2)), card: d ? t.dkCard || mix(t.accent, 9, "#1b1e23") : "rgba(255,255,255,.9)",
     panel: d ? t.dkCard || mix(t.accent, 9, "#1b1e23") : mix(t.accent, 5, "#eceef1"),   // solid grey cards: badges, profile, history
-    link: readable(t.accent, d ? lightest : "#e4e6ea"),   // checked against the lightest part of the page
+    link: readable(t.link || t.accent, d ? lightest : "#e4e6ea"),   // checked against the lightest part of the page
     m: d && !t.forceDark ? [t.tiles[0], t.tiles[2], t.tiles[1]].map(c => readable(blend(rgb(c), .6, [22, 24, 28]), "#f1f1f1")) : t.m,   // the look's own colours, deepened
     toggler: d ? "brightness(1.8)" : keepHdr ? "invert(1)" : "none",
   };
@@ -166,6 +166,7 @@ function decorate(t, gamePage, half) {
     tag(edge);
     if (half) { edge.style.cssText += ";position:absolute;left:0;right:0;top:100%;margin-bottom:0"; nav.appendChild(edge); } else nav.after(edge);
   }
+  if (t.edge === "snow" && t.bulbs && !half) nav.after(stringEdge({...t, edge: "lights"}));   // fairy lights under the snow
   if (t.hang) {
     const hang = tag(el("th-hang", nav)), count = gamePage || half ? 4 : 7;
     for (let i = 0; i < count; i++) {
@@ -190,7 +191,7 @@ function decorate(t, gamePage, half) {
       if (anim === "fw") {  // a firework: a ring of glowing dots that grows and fades
         p.classList.add("th-fw"); const c = pick(chars), r = rnd(26, 46);
         style += `box-shadow:${[...Array(16)].map((_, k) => `${Math.cos(k / 16 * 6.283) * r}px ${Math.sin(k / 16 * 6.283) * r}px 0 1.6px ${k % 3 ? c : "#fff"}`).join(",")};`;
-      } else { p.textContent = pick(chars); style += `font-size:${rnd(11, 22)}px;color:${t.accent};`; }
+      } else { p.textContent = pick(chars); style += `font-size:${rnd(11, 22)}px;color:${t.snow || t.accent};`; }
       p.style.cssText = style + `animation:th-p-${anim} ${dur}s ${anim === "fw" ? "ease-out" : "linear"} ${-rnd(0, dur)}s infinite`;
       box.appendChild(p);
     }
