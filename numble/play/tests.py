@@ -1,3 +1,417 @@
-from django.test import TestCase
+"""
+Run from the numble/ folder that contains manage.py:
+  Linux/macOS:  DJANGO_SETTINGS_MODULE=numble.test_settings python manage.py test
+  PowerShell:   $env:DJANGO_SETTINGS_MODULE="numble.test_settings"; python manage.py test
+"""
+import datetime
+import gzip
+import json
+import logging
+import random
+from unittest import mock
 
-# Create your tests here.
+from django.contrib.auth.models import User
+from django.contrib.sessions.models import Session
+from django.test import Client, TestCase
+from django.utils import timezone
+
+from custom_log_handler import NewRelicLogHandler, redact_url
+from .models import Game, Leaderboard, ResetPassword, Streak
+
+PASSWORD = "S3cret-Pa55word!"
+MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
+
+
+# ---------- helpers ----------
+
+def signup(client, username="player1", email=None, password=PASSWORD):
+    return client.post("/signup/done/", {
+        "username": username, "email": email or f"{username}@example.com",
+        "password": password, "firstname": "First", "lastname": "Last",
+    })
+
+
+def logged_in_client(username="player1"):
+    client = Client()
+    signup(client, username)
+    return client
+
+
+def start_game(client, mode):
+    response = client.get(f"/games/{mode}/")
+    assert response.status_code == 302, response.status_code
+    game_id = int(response["Location"].rstrip("/").split("/")[-1])
+    return Game.objects.get(pk=game_id)
+
+
+def wrong(number):
+    """Same length as number, every digit wrong."""
+    return "".join(str((int(d) + 1) % 10) for d in number)
+
+
+def guess(client, game, digits, digits2=None):
+    data = {f"input_cell{i}": d for i, d in enumerate(digits)}
+    if game.game_mode == "2d":
+        data.update({f"input_cell2_{i}": d for i, d in enumerate(digits2 or digits)})
+    return client.post(f"/games/{game.game_mode}/{game.pk}/submit/", data)
+
+
+def win(client, game):
+    return guess(client, game, game.number, game.number2)
+
+
+def original_daily_number(date):
+    """The daily-number algorithm exactly as it was originally written."""
+    random.seed(int(str(date).replace("-", "")))
+    numbers = list(range(10))
+    random.shuffle(numbers)
+    return "".join(str(n) for n in numbers[:4])
+
+
+# ---------- pages ----------
+
+class PublicPagesTests(TestCase):
+    def test_public_pages_load(self):
+        for url in ["/", "/play/", "/leaderboard/", "/login/", "/signup/",
+                    "/password_reset/", "/about/", "/health/"]:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_leaderboard_every_mode_and_unknown_mode(self):
+        for mode in MODES + ["nonsense"]:
+            with self.subTest(mode=mode):
+                self.assertEqual(self.client.get(f"/leaderboard/?game_mode={mode}").status_code, 200)
+
+    def test_not_found(self):
+        self.assertEqual(self.client.get("/games/nope/").status_code, 404)
+        self.assertEqual(self.client.get("/user/nobody/").status_code, 404)
+        self.assertEqual(self.client.get("/games/easy/999999/").status_code, 404)
+
+
+# ---------- accounts ----------
+
+class SignupTests(TestCase):
+    def test_signup_logs_in(self):
+        response = signup(self.client)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_signup_rejections(self):
+        signup(self.client, "taken")
+        self.client.logout()
+        cases = [
+            ({"username": "taken"}, b"already registered"),
+            ({"username": "other", "email": "taken@example.com"}, b"already registered"),
+            ({"username": "ab"}, b"invalid"),
+            ({"username": "bad name!"}, b"invalid"),
+            ({"username": "fine_name", "email": "not-an-email"}, b"invalid"),
+            ({"username": "fine_name2", "password": "short"}, b"less than 8"),
+            ({"username": "x" * 21}, b"character limit"),
+        ]
+        for overrides, message in cases:
+            with self.subTest(overrides=overrides):
+                data = {"username": "u", "email": "new@example.com", "password": PASSWORD,
+                        "firstname": "", "lastname": ""}
+                data.update(overrides)
+                response = self.client.post("/signup/done/", data)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(message, response.content)
+
+
+class LoginTests(TestCase):
+    def setUp(self):
+        signup(Client())
+
+    def test_login_and_logout(self):
+        response = self.client.post("/login/done/", {"username": "player1", "password": PASSWORD})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("_auth_user_id", self.client.session)
+        self.client.get("/logout/")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_wrong_password(self):
+        response = self.client.post("/login/done/", {"username": "player1", "password": "nope"})
+        self.assertIn(b"incorrect", response.content)
+
+    def test_next_redirect_stays_on_site(self):
+        cases = {
+            "/play/": "/play/",
+            "https://evil.example/phish": "/",
+            "//evil.example/x": "/",
+        }
+        for target, expected in cases.items():
+            with self.subTest(target=target):
+                client = Client()
+                response = client.post(f"/login/done/?next={target}", {"username": "player1", "password": PASSWORD})
+                self.assertEqual(response["Location"], expected)
+
+    def test_login_page_redirects_when_logged_in(self):
+        self.client.post("/login/done/", {"username": "player1", "password": PASSWORD})
+        response = self.client.get("/login/?next=/leaderboard/")
+        self.assertEqual(response["Location"], "/leaderboard/")
+
+
+class ProfileTests(TestCase):
+    def test_profile_pages(self):
+        client = logged_in_client()
+        win(client, start_game(client, "easy"))
+        response = client.get("/user/player1/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "player1")
+        self.assertEqual(Client().get("/user/player1/").status_code, 200)
+
+
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        signup(Client())
+        patcher = mock.patch("play.views.requests.post")
+        self.mailjet = patcher.start()
+        self.mailjet.return_value.status_code = 200
+        self.mailjet.return_value.json.return_value = {}
+        self.addCleanup(patcher.stop)
+
+    def request_reset(self):
+        self.client.post("/password_reset/", {"email_or_username": "player1"})
+        return ResetPassword.objects.get(user__username="player1").token
+
+    def test_full_reset_flow(self):
+        token = self.request_reset()
+        payload = json.loads(self.mailjet.call_args.kwargs["data"])
+        self.assertIn(token, payload["Messages"][0]["Variables"]["url"])
+        self.assertEqual(self.client.get(f"/password_reset/submit/?token={token}").status_code, 200)
+
+        response = self.client.post(f"/password_reset/done/?token={token}", {"password": "short", "password2": "short"})
+        self.assertContains(response, "less than 8")
+        response = self.client.post(f"/password_reset/done/?token={token}", {"password": "aaaaaaaa1", "password2": "bbbbbbbb1"})
+        self.assertContains(response, "match")
+
+        new = "N3w-Pa55word!!"
+        response = self.client.post(f"/password_reset/done/?token={token}", {"password": new, "password2": new})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(User.objects.get(username="player1").check_password(new))
+
+        # single use
+        response = Client().post(f"/password_reset/done/?token={token}", {"password": "x" * 10, "password2": "x" * 10})
+        self.assertEqual(response.status_code, 403)
+
+    def test_bad_tokens(self):
+        self.assertEqual(self.client.get("/password_reset/submit/?token=bogus").status_code, 403)
+        self.assertEqual(self.client.get("/password_reset/submit/").status_code, 403)
+        response = self.client.post("/password_reset/done/?token=bogus", {"password": "x" * 10, "password2": "x" * 10})
+        self.assertEqual(response.status_code, 403)
+
+    def test_expired_token(self):
+        token = self.request_reset()
+        ResetPassword.objects.update(expire_date=timezone.now() - datetime.timedelta(minutes=1))
+        self.assertEqual(self.client.get(f"/password_reset/submit/?token={token}").status_code, 403)
+
+    def test_three_requests_per_day(self):
+        for _ in range(4):
+            self.client.post("/password_reset/", {"email_or_username": "player1"})
+        self.assertEqual(self.mailjet.call_count, 3)
+
+    def test_unknown_user_sends_nothing(self):
+        self.client.post("/password_reset/", {"email_or_username": "nobody"})
+        self.assertEqual(self.mailjet.call_count, 0)
+
+
+# ---------- games ----------
+
+class GameFlowTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+
+    def test_win_every_mode(self):
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                game = start_game(self.client, mode)
+                self.assertEqual(self.client.get(f"/games/{mode}/{game.pk}/").status_code, 200)
+                self.assertEqual(guess(self.client, game, wrong(game.number), wrong(game.number2 or game.number)).status_code, 200)
+                self.assertEqual(win(self.client, game).status_code, 200)
+                game.refresh_from_db()
+                self.assertTrue(game.game_completed and game.game_won)
+                self.assertEqual(game.number_of_tries, 2)
+                self.assertTrue(Leaderboard.objects.filter(game=game).exists())
+                self.assertEqual(self.client.get(f"/games/{mode}/{game.pk}/").status_code, 200)
+
+    def test_forfeit_every_mode(self):
+        for mode in MODES:
+            with self.subTest(mode=mode):
+                if mode == "daily":
+                    continue  # one daily per day; covered below
+                game = start_game(self.client, mode)
+                self.assertEqual(self.client.post(f"/games/{mode}/{game.pk}/forfeit/").status_code, 200)
+                game.refresh_from_db()
+                self.assertTrue(game.game_completed)
+                self.assertFalse(game.game_won)
+                self.assertEqual(game.lose_reason, "Game forfeited")
+
+    def test_lose_by_running_out_of_tries(self):
+        limits = {"easy": 7, "blind": 12, "2d": 7}
+        for mode, limit in limits.items():
+            with self.subTest(mode=mode):
+                game = start_game(self.client, mode)
+                for _ in range(limit):
+                    guess(self.client, game, wrong(game.number), wrong(game.number2 or game.number))
+                game.refresh_from_db()
+                self.assertTrue(game.game_completed)
+                self.assertFalse(game.game_won)
+                self.assertEqual(game.lose_reason, "No more tries left")
+                self.assertEqual(game.number_of_tries, limit)
+
+    def test_unfinished_game_is_resumed(self):
+        game = start_game(self.client, "easy")
+        self.assertEqual(start_game(self.client, "easy").pk, game.pk)
+
+    def test_daily_once_per_day_when_logged_in(self):
+        game = start_game(self.client, "daily")
+        win(self.client, game)
+        self.assertEqual(start_game(self.client, "daily").pk, game.pk)
+
+    def test_completed_game_ignores_more_guesses(self):
+        game = start_game(self.client, "easy")
+        win(self.client, game)
+        guess(self.client, game, wrong(game.number))
+        game.refresh_from_db()
+        self.assertEqual(game.number_of_tries, 1)
+
+    def test_other_player_cannot_play_my_game(self):
+        game = start_game(self.client, "easy")
+        other = logged_in_client("player2")
+        self.assertEqual(guess(other, game, game.number).status_code, 404)
+        self.assertEqual(other.post(f"/games/easy/{game.pk}/forfeit/").status_code, 404)
+
+    def test_timeout(self):
+        game = start_game(self.client, "easy")
+        past = timezone.now() - datetime.timedelta(minutes=1)
+        Game.objects.filter(pk=game.pk).update(expire_time=past.time(), expire_date=past.date())
+        self.client.get(f"/games/easy/{game.pk}/")
+        game.refresh_from_db()
+        self.assertTrue(game.game_completed)
+        self.assertEqual(game.lose_reason, "Timed out")
+
+    def test_numbers_have_unique_digits_and_right_length(self):
+        for mode, length in {"easy": 4, "medium": 5, "hard": 6, "blind": 4, "2d": 4}.items():
+            with self.subTest(mode=mode):
+                game = start_game(self.client, mode)
+                self.assertEqual(len(game.number), length)
+                self.assertEqual(len(set(game.number)), length)
+                self.client.post(f"/games/{mode}/{game.pk}/forfeit/")
+
+    def test_2d_numbers_share_the_pivot_digit(self):
+        game = start_game(self.client, "2d")
+        self.assertEqual(game.number[game.pivot], game.number2[game.pivot])
+        self.assertEqual(len(set(game.number2)), 4)
+
+
+class StreakAndStatsTests(TestCase):
+    def test_first_win_starts_streak(self):
+        client = logged_in_client()
+        win(client, start_game(client, "easy"))
+        streak = Streak.objects.get(user__username="player1")
+        self.assertEqual(streak.streak, 1)
+        self.assertEqual(streak.date, timezone.now().date() + datetime.timedelta(days=1))
+
+    def test_second_win_same_day_does_not_extend(self):
+        client = logged_in_client()
+        win(client, start_game(client, "easy"))
+        win(client, start_game(client, "medium"))
+        self.assertEqual(Streak.objects.get(user__username="player1").streak, 1)
+
+    def test_win_next_day_extends_and_missed_day_resets(self):
+        client = logged_in_client()
+        win(client, start_game(client, "easy"))
+        Streak.objects.update(date=timezone.now().date(), streak=4)
+        win(client, start_game(client, "medium"))
+        self.assertEqual(Streak.objects.get().streak, 5)
+        Streak.objects.update(date=timezone.now().date() - datetime.timedelta(days=2), streak=5)
+        win(client, start_game(client, "hard"))
+        self.assertEqual(Streak.objects.get().streak, 1)
+
+    def test_footer_streak_shows_zero_after_lapse(self):
+        client = logged_in_client()
+        win(client, start_game(client, "easy"))
+        Streak.objects.update(date=timezone.now().date() - datetime.timedelta(days=3), streak=5)
+        self.assertContains(client.get("/play/"), "<span>🔥 0</span>", html=False)
+
+
+class GuestTests(TestCase):
+    def test_guest_can_play_and_win(self):
+        game = start_game(self.client, "easy")
+        self.assertEqual(game.user.username, "Anonymous")
+        win(self.client, game)
+        game.refresh_from_db()
+        self.assertTrue(game.game_won)
+        self.assertFalse(Leaderboard.objects.exists())
+
+    def test_guest_daily_is_same_for_everyone_and_unchanged(self):
+        first, second = start_game(Client(), "daily"), start_game(Client(), "daily")
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        self.assertEqual(first.number, second.number)
+        self.assertEqual(first.number, original_daily_number(today))
+
+
+class LeaderboardTests(TestCase):
+    def test_fewer_tries_rank_higher(self):
+        slow, fast = logged_in_client("slow"), logged_in_client("fast")
+        game = start_game(slow, "easy")
+        guess(slow, game, wrong(game.number))
+        win(slow, game)
+        win(fast, start_game(fast, "easy"))
+        ranks = {lb.user.username: lb.rank for lb in Leaderboard.objects.filter(game_mode="easy")}
+        self.assertEqual(ranks, {"fast": 1, "slow": 2})
+        self.assertContains(self.client.get("/leaderboard/?game_mode=easy"), "fast")
+
+
+# ---------- theme ----------
+
+class ThemeTests(TestCase):
+    def test_switch_theme_redirects(self):
+        response = self.client.get("/switch_theme/", HTTP_REFERER="http://testserver/leaderboard/")
+        self.assertEqual(response["Location"], "http://testserver/leaderboard/")
+        self.assertIn("dark_mode", response.cookies)
+        self.assertEqual(self.client.get("/switch_theme/", HTTP_REFERER="https://evil.example/")["Location"], "/")
+
+    def test_theme_cookie_sets_page_theme(self):
+        self.client.cookies["dark_mode"] = "dark"
+        self.assertContains(self.client.get("/"), 'data-bs-theme="dark"')
+
+
+# ---------- logging ----------
+
+class LogRedactionTests(TestCase):
+    def test_redact_url(self):
+        self.assertEqual(redact_url("/password_reset/submit/?token=abc&x=1"),
+                         "/password_reset/submit/?token=[REDACTED]&x=1")
+
+    def test_nothing_secret_is_sent_to_new_relic(self):
+        sent = []
+        handler = NewRelicLogHandler(api_key="k", log_api_url="http://newrelic.invalid")
+        handler.setFormatter(logging.Formatter("{asctime} {levelname} {message}", style="{"))
+        logger = logging.getLogger("django")
+        logger.addHandler(handler)
+        self.addCleanup(logger.removeHandler, handler)
+
+        def fake_post(url, headers=None, data=None, **kwargs):
+            # requests.post is shared: New Relic log shipping and Mailjet both come through here
+            if "newrelic" in url:
+                sent.append(gzip.decompress(data).decode())
+                return mock.Mock(status_code=202)
+            return mock.Mock(status_code=200, json=lambda: {})
+
+        with mock.patch("requests.post", side_effect=fake_post):
+            client = logged_in_client()
+            client.post("/login/done/", {"username": "player1", "password": PASSWORD})
+            Client().post("/password_reset/", {"email_or_username": "player1"})
+            token = ResetPassword.objects.get().token
+            client.get(f"/password_reset/submit/?token={token}")
+            client.post(f"/password_reset/done/?token={token}", {"password": "N3w-Pa55word!!", "password2": "N3w-Pa55word!!"})
+
+        everything = "\n".join(sent)
+        self.assertTrue(sent)
+        self.assertIn("[REDACTED]", everything)
+        self.assertNotIn(PASSWORD, everything)
+        self.assertNotIn("N3w-Pa55word!!", everything)
+        self.assertNotIn(token, everything)
+        for session in Session.objects.all():
+            self.assertNotIn(session.session_key, everything)

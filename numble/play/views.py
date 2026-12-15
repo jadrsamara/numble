@@ -1077,7 +1077,7 @@ def password_reset_submit_view(request):
     if valid_token == None:
         return HttpResponseForbidden()
     
-    if valid_token.expire_date < timezone.now():
+    if valid_token.expire_date <= timezone.now():
         return HttpResponseForbidden()
     
     template_name = 'play/password-reset/password-reset-submitted.html'
@@ -1114,7 +1114,7 @@ def password_reset_done_view(request):
     if valid_token == None:
         return HttpResponseForbidden()
 
-    if valid_token.expire_date < timezone.now():
+    if valid_token.expire_date <= timezone.now():
         return HttpResponseForbidden()
 
     template_name = 'play/password-reset/password-reset-submitted.html'
