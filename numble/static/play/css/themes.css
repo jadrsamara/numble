@@ -233,12 +233,11 @@ html[data-edge=drip] .card-img-overlay::before { content: ""; position: absolute
 .th-mini .th-meta { display: flex; justify-content: space-between; margin-top: .25rem; font-size: .7rem; opacity: .85; }
 .th-mini .th-rw { margin-bottom: .5rem; }
 .th-mini .th-join { display: inline-block; margin-top: .2rem; padding: .25rem .7rem; border-radius: 1rem; background: var(--c-accent); color: var(--c-accent-text); font-weight: 700; }
-.th-tabs { display: none; }
-@media (max-width: 1060px) {
+.th-tab { display: none; }
+@media (max-width: 1750px) {   /* no free space beside the page: a tab instead */
   .th-side { right: 0; top: 202px; width: auto; justify-items: end; }
   .th-side:not(.open) .th-mini { display: none; }
   .th-side.open .th-mini { width: 230px; margin-right: 10px; }
-  .th-tabs { display: grid; gap: .35rem; justify-items: end; }
   .th-tab { display: flex; align-items: center; gap: .3rem; padding: .3rem .55rem .3rem .45rem; border-radius: 1.2rem 0 0 1.2rem; background: var(--c-hdr); color: var(--c-text); font-size: .78rem; font-weight: 700; box-shadow: -2px 3px 10px rgba(0,0,0,.2); cursor: pointer; }
   .th-tab span { font-size: 18px; }
 }

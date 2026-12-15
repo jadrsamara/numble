@@ -198,7 +198,7 @@ function decorate(t, gamePage, half) {
   }
 }
 
-/* the event cards, at the side on Home and Play; on phones a small tab per event that opens them */
+/* the event cards, at the side on Home and Play; on phones one small tab that opens them */
 const until = ev => Math.max(0, Date.parse(ev.start + "T00:00:00Z") - Date.now());
 function countdown(ev) { const s = until(ev) / 1000; return [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60]; }
 function sideCard(ts) {
@@ -214,11 +214,11 @@ function sideCard(ts) {
     return `<div class="th-mini" data-key="${t.key}" style="${vars}"><header>${t.emoji} ${title}<button title="Hide seasonal challenges" aria-label="Hide seasonal challenges">×</button></header>
       <div class="th-rw"><span>${t.emoji}</span><div><b>${t.item}</b><small>${t.goal}</small></div></div>${body}</div>`;
   }).join("");
-  const tabs = ts.map(t => { const p = pal(t);
-    return `<div class="th-tab" style="--c-hdr:${p.hdr};--c-text:${p.hdrText}"><span>${t.emoji}</span>${t.phase === "before" ? countdown(t)[0] + "d" : t.guest ? "🎁" : t.earned || t.phase === "after" ? "✓" : t.have + "/" + t.need}</div>`; }).join("");
-  document.body.insertAdjacentHTML("beforeend", `<aside class="th-side th-x"><div class="th-tabs">${tabs}</div>${minis}</aside>`);
+  const tab = (t => { const p = pal(t);
+    return `<div class="th-tab" style="--c-hdr:${p.hdr};--c-text:${p.hdrText}"><span>${t.emoji}</span>${t.phase === "before" ? countdown(t)[0] + "d" : t.guest ? "🎁" : t.earned || t.phase === "after" ? "✓" : t.have + "/" + t.need}${ts.length > 1 ? `<small>+${ts.length - 1}</small>` : ""}</div>`; })(ts[0]);
+  document.body.insertAdjacentHTML("beforeend", `<aside class="th-side th-x">${tab}${minis}</aside>`);
   const side = document.querySelector(".th-side");
-  side.querySelectorAll(".th-tab").forEach(b => b.onclick = () => side.classList.toggle("open"));
+  side.querySelector(".th-tab").onclick = () => side.classList.toggle("open");
   side.querySelectorAll(".th-mini button").forEach(b => b.onclick = e => { e.stopPropagation(); setCookie("no_event_cards", "1"); side.remove(); });
   if (ts.length > 1) side.querySelectorAll(".th-mini header").forEach(h => {   // tap a card to wear that look
     h.title = "Use this look"; h.onclick = () => { setCookie("theme_look", h.parentElement.dataset.key); setCookie("theme_blend", ""); apply(); };
