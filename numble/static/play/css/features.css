@@ -154,3 +154,25 @@ a.nb-card:hover { border-color: #3f6fd8; }
     .nb-user .dropdown-menu { display: block; position: static; padding: .3rem 0 0; border: 0; border-top: 1px solid var(--bs-border-color); border-radius: 0; background: none; }
     .nb-user .dropdown-item { padding: .65rem .8rem; border-radius: .6rem; }
 }
+/* Footer settings: dark mode and colour-blind tiles (blue for green: a pair most colour-blind players can tell apart). */
+.nb-settings { width: 46px; height: 46px; border: 0; background: none; font-size: 1.5rem; line-height: 1; }
+.cb-on, [data-cb] .cb-off { display: none; }
+[data-cb] .cb-on { display: inline; }
+[data-cb] .green { background-color: #3b82f6; box-shadow: 0 5px 0 0 #1d64d8; }
+[data-cb] .green:hover { background-color: #60a5fa; }
+[data-cb] .green-text { color: #3b82f6; }
+[data-cb] .green-border { border-color: #3b82f6; box-shadow: 0 5px 0 0 #1d64d8; }
+[data-cb] .nb-logo i:first-child, [data-cb] .nb-logo i:last-child { background: #3b82f6; }
+.nb-share { margin-top: 0; }
+/* Stats page */
+.st-table a { text-decoration: none; }
+.st-modes { display: flex; flex-wrap: wrap; gap: .3rem; margin-bottom: .6rem; }
+.st-modes a { padding: .15rem .7rem; border: 1px solid var(--bs-border-color); border-radius: 1rem; font-size: .85rem; text-decoration: none; }
+.st-modes a.active { background: #55acee; border-color: #55acee; color: #fff; }
+.st-spread { display: grid; grid-template-columns: 1.5rem 1fr; gap: 4px .5rem; align-items: center; }
+.st-spread span { text-align: right; font-weight: 600; }
+.st-spread b { display: block; padding: 1px .5rem; border-radius: 4px; color: #fff; font-size: .85rem; text-align: right; }
+.st-calendar { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); grid-auto-columns: minmax(0, 1fr); gap: 3px; max-width: 560px; }
+:where(.st-calendar i, .st-key) { aspect-ratio: 1; border: 1px solid var(--bs-border-color); border-radius: 3px; background-color: var(--bs-tertiary-bg); }
+.st-key { display: inline-block; width: .8rem; vertical-align: -1px; }
+.st-calendar i, .st-calendar i:hover, .st-key, .st-spread b, [data-cb] .st-calendar i, [data-cb] .st-key, [data-cb] .st-spread b { box-shadow: none; }

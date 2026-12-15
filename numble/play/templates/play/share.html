@@ -1,0 +1,6 @@
+{% load custom_template_tags %}
+{# On phones this opens the share sheet; elsewhere it copies the result. #}
+<button type="button" class="btn_ green nb-share" data-share="{% share_text game %}"
+    onclick="var b = this, t = b.dataset.share;
+             if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({text: t}).catch(function () {});
+             else navigator.clipboard.writeText(t).then(function () { b.textContent = '✓ Copied'; });">📋 Share</button>

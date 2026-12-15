@@ -17,7 +17,7 @@
     <ul>
         <li><span style="color: #e67e22; font-weight: bold;">Orange</span>: correct but in the wrong
             spot.</li>
-        <li><span style="color: #2ecc71; font-weight: bold;">Green</span>: correct and in the correct
+        <li><b class="green-text"><span class="cb-off">Green</span><span class="cb-on">Blue</span></b>: correct and in the correct
             spot.</li>
     </ul>
     <p>Note: zero is included making your choices: 0-9.</p>
@@ -160,6 +160,7 @@
 
     <div class="container d-flex align-items-center justify-content-center flex-column m-0 p-0">
         <a id="newgame" href="{% url 'play:play_view' %}"><h2 class="btn_ blue">Play again?</h2></a>
+        {% if game.user == request.user or request.user.is_anonymous and game.user.username == 'Anonymous' %}{% include "play/share.html" %}{% endif %}
     </div>
 
     <script>

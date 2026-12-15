@@ -25,6 +25,7 @@ urlpatterns = [
     re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/following/$", views.follow_list_view, {"followers": False}, name="following_view"),
     re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/achievements/$", views.achievements_view, name="achievements_view"),
     re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/achievements/(?P<code>[a-z0-9_]+)/$", views.achievement_view, name="achievement_view"),
+    re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/stats/$", views.stats_view, name="stats_view"),
     path("feed/", views.feed_view, name="feed_view"),
     path("account/edit/", views.edit_profile_view, name="edit_profile_view"),
     path("account/avatar/", views.avatar_view, name="avatar_view"),
