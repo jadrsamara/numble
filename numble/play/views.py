@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from django.views.decorators.http import require_http_methods
 from django.contrib.auth import authenticate, login, logout
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import F
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -700,19 +701,26 @@ def htmx_game_submit(request, game):
 
 @require_http_methods(["POST"])
 @newrelic.agent.function_trace()
+@transaction.atomic
 def game_submit_view(request, game_mode, game_id):
 
     user = get_user_from_request(request)
 
-    game = Game.objects.filter(pk=game_id, user=user, game_mode=game_mode).first()
-    
+    # row lock: two submits arriving at the same time can't both count
+    game = Game.objects.select_for_update().filter(pk=game_id, user=user, game_mode=game_mode).first()
+
     if game == None:
         return HttpResponseNotFound()
-    
+
     if game.game_completed:
         # return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode":game_mode, "game_id":game_id}))
         return htmx_game_submit(request, game)
-    
+
+    # a guess resent on a bad connection carries a try number that was already counted
+    try_number = request.POST.get("try_number")
+    if try_number is not None and try_number != str(game.number_of_tries + 1):
+        return htmx_game_submit(request, game)
+
     expire_time = datetime.datetime.combine(date=game.expire_date, time=game.expire_time, tzinfo=datetime.timezone.utc)
     if expire_time < timezone.now():
         game.game_completed = True

@@ -363,6 +363,86 @@ class LeaderboardTests(TestCase):
         self.assertContains(self.client.get("/leaderboard/?game_mode=easy"), "fast")
 
 
+class DuplicateGuessTests(TestCase):
+    """A guess resent on a bad connection must only count once."""
+
+    def setUp(self):
+        self.client = logged_in_client()
+
+    def send(self, game, digits, try_number):
+        data = {f"input_cell{i}": d for i, d in enumerate(digits)}
+        if game.game_mode == "2d":
+            data.update({f"input_cell2_{i}": d for i, d in enumerate(digits)})
+        if try_number is not None:
+            data["try_number"] = str(try_number)
+        return self.client.post(f"/games/{game.game_mode}/{game.pk}/submit/", data)
+
+    def test_resent_guess_counts_once_in_every_mode(self):
+        for mode in ["easy", "medium", "hard", "daily", "blind", "2d"]:
+            with self.subTest(mode=mode):
+                game = start_game(self.client, mode)
+                digits = wrong(game.number)
+                for _ in range(3):
+                    self.assertEqual(self.send(game, digits, try_number=1).status_code, 200)
+                game.refresh_from_db()
+                self.assertEqual(game.number_of_tries, 1)
+                self.assertEqual(len(game.tries), 1)
+                self.send(game, digits, try_number=2)
+                game.refresh_from_db()
+                self.assertEqual(game.number_of_tries, 2)
+                self.client.post(f"/games/{mode}/{game.pk}/forfeit/")
+
+    def test_stale_or_future_try_number_is_ignored(self):
+        game = start_game(self.client, "easy")
+        self.send(game, wrong(game.number), try_number=1)
+        for stale in [0, 1, 3, 99, "abc"]:
+            self.send(game, wrong(game.number), try_number=stale)
+        game.refresh_from_db()
+        self.assertEqual(game.number_of_tries, 1)
+
+    def test_resent_winning_guess_does_not_duplicate_leaderboard(self):
+        game = start_game(self.client, "easy")
+        self.send(game, game.number, try_number=1)
+        self.send(game, game.number, try_number=1)
+        self.assertEqual(Leaderboard.objects.filter(game=game).count(), 1)
+
+    def test_pages_open_before_this_change_still_work(self):
+        # a page loaded before the update has no try_number field
+        game = start_game(self.client, "easy")
+        self.send(game, wrong(game.number), try_number=None)
+        self.send(game, game.number, try_number=None)
+        game.refresh_from_db()
+        self.assertTrue(game.game_won)
+        self.assertEqual(game.number_of_tries, 2)
+
+    def test_form_and_response_carry_the_next_try_number(self):
+        for mode in ["easy", "blind", "2d"]:
+            with self.subTest(mode=mode):
+                game = start_game(self.client, mode)
+                page = self.client.get(f"/games/{mode}/{game.pk}/").content.decode()
+                self.assertIn('name="try_number" value="1"', page)
+                self.assertIn('hx-disabled-elt="find [type=submit]"', page)
+                response = self.send(game, wrong(game.number), try_number=1).content.decode()
+                self.assertIn('name="try_number" value="2" hx-swap-oob="true"', response)
+                self.client.post(f"/games/{mode}/{game.pk}/forfeit/")
+
+    def test_htmx_is_served_locally(self):
+        page = self.client.get("/").content.decode()
+        self.assertNotIn("unpkg.com", page)
+        self.assertIn("play/js/htmx.min.js", page)
+        self.assertIn("Numble نمبل", page)  # guards against encoding damage when editing templates
+
+    def test_swapped_scripts_do_not_redeclare_variables(self):
+        # htmx 2 runs scripts from swapped content globally: `let`/`const` there throw on the 2nd guess
+        import re
+        from pathlib import Path
+        for path in (Path(__file__).parent / "templates" / "play").glob("htmx-*.html"):
+            with self.subTest(template=path.name):
+                scripts = "".join(re.findall(r"<script>(.*?)</script>", path.read_text(encoding="utf-8"), re.S))
+                code = "\n".join(line for line in scripts.splitlines() if not line.strip().startswith("//"))
+                self.assertIsNone(re.search(r"\b(let|const)\s", code))
+
+
 # ---------- theme ----------
 
 class ThemeTests(TestCase):

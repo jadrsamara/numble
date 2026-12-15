@@ -1,6 +1,7 @@
 {% load static %}
 {% load custom_template_tags %}
 
+{% include "play/try_number.html" with oob=True %}
 <div id="parent-div">
     {% for game_try in game_tries_range %}
     {% get_value_1d game_tries game_try as game_try_1 %}
@@ -53,8 +54,7 @@
             document.getElementById('input_cell2_3').value = '';
         } catch (error) {}
 
-        let focus_point = document.querySelectorAll('.user-input')
-        focus_point[0].focus()
+        document.querySelector('.user-input').focus()
 
         // document.getElementById("input_cell0").focus()
     
