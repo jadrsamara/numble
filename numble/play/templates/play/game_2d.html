@@ -205,24 +205,7 @@
     }
 </script>
 
-<script>
-    // Arrow keys move around the grid: left/right along the across number, up/down along the down number.
-    // The two numbers share one cell, so you can turn the corner there.
-    document.addEventListener('keydown', function (event) {
-        var step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1}[event.key];
-        var across = Array.from(document.querySelectorAll('.user-input'));
-        if (!step || !across.length) return;
-        var pivot = {{ game.pivot|default:0 }};
-        var down = Array.from(document.querySelectorAll('.user-input-vertical'));
-        down.splice(pivot, 0, across[pivot]);
-        var line = event.key === 'ArrowLeft' || event.key === 'ArrowRight' ? across : down;
-        var i = line.indexOf(document.activeElement);
-        if (i < 0 && across.concat(down).indexOf(document.activeElement) < 0) return;  // not in the grid: leave arrows alone
-        event.preventDefault();
-        var next = i < 0 ? across[pivot] : line[Math.min(Math.max(i + step, 0), line.length - 1)];
-        next.focus();
-    });
-</script>
+{% include "play/arrow_keys.html" %}
 
 
 {% endblock %}

@@ -310,6 +310,9 @@ class GameFlowTests(TestCase):
         page = self.client.get(f"/games/2d/{game.pk}/")
         self.assertContains(page, f"var pivot = {game.pivot};")
         self.assertContains(page, 'class="btn_ white row-item user-input-vertical"', count=3)
+        for mode in ["easy", "blind"]:  # one row: the same arrow keys, no shared cell
+            other = start_game(self.client, mode)
+            self.assertContains(self.client.get(f"/games/{mode}/{other.pk}/"), "var pivot = null;")
 
 
 class StreakAndStatsTests(TestCase):
