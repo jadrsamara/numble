@@ -108,11 +108,13 @@ def swatch(value):
 def choices(earned, current, tab):
     """The editor's tabs, and every option of the open one drawn as it would look on you."""
     def option(slot, key, label, value, badge):
-        is_swatch = slot in COLOR_SLOTS and not str(value).startswith("<")
+        picture = str(value).startswith("<")  # a drawn background: shown as a round swatch like the colours
+        thumb = svg({**current, slot: key}, 60, FOCUS.get(slot, "0 0 64 64"), "avatar-thumb")
+        if slot in COLOR_SLOTS:
+            thumb = mark_safe(f'<svg class="av-swatch" viewBox="0 0 64 64">{value}</svg>') if picture else None
         return {"key": key, "label": label, "selected": current.get(slot, DEFAULT[slot]) == key,
                 "locked": achievements.badge(*badge) if badge and badge not in earned else None,
-                "css": swatch(value) if is_swatch else None,
-                "thumb": None if is_swatch else svg({**current, slot: key}, 60, FOCUS.get(slot, "0 0 64 64"), "avatar-thumb")}
+                "css": swatch(value) if slot in COLOR_SLOTS and not picture else None, "thumb": thumb}
 
     def slot_choices(slot):
         chosen = current.get(slot, DEFAULT[slot])

@@ -5,7 +5,8 @@
     <label class="av-option{% if option.locked %} av-locked{% endif %}" title="{{ option.label }}{% if option.locked %}: unlock with {{ option.locked.name }} ({{ option.locked.tier }}){% endif %}">
         <input type="radio" name="{{ slot.slot }}" value="{{ option.key }}"{% if option.selected %} checked{% endif %}{% if option.locked %} disabled{% endif %}>
         {% if option.css %}<span class="av-swatch" style="background: {{ option.css }};"></span>{% else %}{{ option.thumb }}{% endif %}
-        {% if option.locked %}<small>🔒 {{ option.locked.name }} {{ option.locked.tier }}</small>{% elif not option.css %}<small>{{ option.label }}</small>{% endif %}
+        {% if slot.color %}{% if option.locked %}<span class="av-lock">🔒</span>{% endif %}
+        {% elif option.locked %}<small>🔒 {{ option.locked.name }} {{ option.locked.tier }}</small>{% else %}<small>{{ option.label }}</small>{% endif %}
     </label>
     {% endfor %}
     {% if slot.color %}
@@ -16,6 +17,7 @@
     </label>
     {% endif %}
 </div>
+{% if slot.color %}<p class="av-unlocks">{% for option in slot.options %}{% if option.locked %}<span>🔒 {{ option.label }}: {{ option.locked.name }} {{ option.locked.tier }}</span>{% endif %}{% endfor %}</p>{% endif %}
 {% endfor %}
 {% for name, value in editor.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 {% if oob %}<div id="av-preview" class="avatar-preview" hx-swap-oob="true">{{ preview }}</div>{% endif %}

@@ -75,7 +75,7 @@
 .av-tabs input:checked + label { background: #3f6fd8; border-color: #3f6fd8; color: #fff; }
 .av-tabs input:focus-visible + label { outline: 2px solid #3f6fd8; outline-offset: 2px; }
 #av-panels h6 { margin: .75rem 0 .4rem; }
-.av-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: .5rem; }
+.av-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: .5rem; align-items: start; }
 .av-colors { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
 .av-option {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .3rem;
@@ -95,6 +95,9 @@
 .av-locked { cursor: not-allowed; }
 .av-locked .avatar-thumb, .av-locked .av-swatch { opacity: .45; filter: grayscale(.6); }
 .av-locked small { color: var(--bs-secondary-color); }
+.av-lock { position: absolute; right: 0; bottom: 0; font-size: .7rem; }
+.av-unlocks { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin: .4rem 0 0; font-size: .75rem; color: var(--bs-secondary-color); }
+.av-unlocks:empty { display: none; }
 .av-note { margin-top: 1rem; }
 
 /* leaderboard */
