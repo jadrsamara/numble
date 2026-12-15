@@ -29,7 +29,7 @@
 
                 <h5 class="form-section">Email</h5>
                 <div class="form-row">
-                    <input class="form-control" type="email" name="email" id="email" maxlength="50" required aria-label="Email"
+                    <input class="form-control" type="email" name="email" id="email" maxlength="50" {% if request.user.email %}required{% endif %} aria-label="Email"
                         value="{{ request.POST.email|default:request.user.email }}">
                 </div>
 

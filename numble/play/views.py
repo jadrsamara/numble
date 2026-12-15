@@ -265,7 +265,7 @@ def login_done_view(request):
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def edit_profile_view(request):
-    """Change name, email or password. A new email or password needs the current password; the player stays logged in."""
+    """Change name, email or password; only what changed is checked and saved. A new email or password needs the current password; the player stays logged in."""
     user = request.user
     template_name = "play/regestration/edit_profile.html"
     if request.method != "POST":
@@ -278,23 +278,27 @@ def edit_profile_view(request):
     last_name = request.POST.get("lastname", "").strip()
     email = request.POST.get("email", "").strip()
     new_password = request.POST.get("new_password", "")
+    new_email = email.lower() != user.email.lower()
 
     if len(first_name) > 150 or len(last_name) > 150:
         return error("Name is too long")
-    if len(email) > 50 or not is_valid_email(email):
+    if new_email and (len(email) > 50 or not is_valid_email(email)):
         return error("Email is invalid")
-    if User.objects.filter(email__iexact=email).exclude(pk=user.pk).exists():
+    if new_email and User.objects.filter(email__iexact=email).exists():
         return error("Email is already registered!")
     # the email can reset the password, so it is protected like one
-    if (new_password or email.lower() != user.email.lower()) and not user.check_password(request.POST.get("current_password", "")):
+    if (new_password or new_email) and not user.check_password(request.POST.get("current_password", "")):
         return error("Enter your current password to change your email or password")
     if new_password:
         if len(new_password) < 8:
             return error("Password is less than 8 characters long")
         user.set_password(new_password)
 
-    user.first_name, user.last_name, user.email = first_name, last_name, email
-    user.save()
+    changed = {"first_name": first_name, "last_name": last_name, "email": email}
+    changed = {field: value for field, value in changed.items() if value != getattr(user, field)}
+    for field, value in changed.items():
+        setattr(user, field, value)
+    user.save(update_fields=[*changed, *(["password"] if new_password else [])])
     if new_password:
         update_session_auth_hash(request, user)  # keep this session logged in
 

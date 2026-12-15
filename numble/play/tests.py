@@ -429,6 +429,14 @@ class EditProfileTests(TestCase):
         self.assertEqual(self.user.email, "player1@example.com")
         self.assertEqual(self.edit(firstname="Jane").status_code, 302)  # a name alone needs no password
 
+    def test_an_unchanged_email_is_never_checked(self):
+        User.objects.create_user("twin", "Player1@example.com", PASSWORD)  # some old accounts share an email
+        self.assertEqual(self.edit(firstname="Jane").status_code, 302)
+        User.objects.filter(pk=self.user.pk).update(email="")  # or have none
+        self.assertEqual(self.edit(email="", lastname="Doe").status_code, 302)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.first_name, self.user.last_name, self.user.email), ("First", "Doe", ""))
+
     def test_names_may_be_cleared(self):
         self.edit(firstname="", lastname="")
         self.user.refresh_from_db()
