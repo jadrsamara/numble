@@ -23,7 +23,7 @@ from secrets import token_urlsafe
 
 from custom_log_handler import redact_url
 
-from .models import Avatar, Game, Leaderboard, Streak, ResetPassword, current_streak, dailies_won
+from .models import Achievement, Avatar, Follow, Game, Leaderboard, Streak, ResetPassword, current_streak, dailies_won, friend_ids
 from . import achievements, avatars
 
 
@@ -325,6 +325,67 @@ def avatar_preview_view(request):
     if parts is None:
         return HttpResponseBadRequest()
     return HttpResponse(avatars.svg(parts, 160))
+
+
+@require_http_methods(["POST"])
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def follow_view(request, username):
+    """Follow a player, or unfollow if you already do."""
+    other = get_object_or_404(User, username=username)
+    if other == request.user or other.username == 'Anonymous':
+        return HttpResponseBadRequest()
+    follow, created = Follow.objects.get_or_create(follower=request.user, following=other)
+    if not created:
+        follow.delete()
+    return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": username}))
+
+
+@require_http_methods(["POST"])
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def remove_follower_view(request, username):
+    Follow.objects.filter(follower__username=username, following=request.user).delete()
+    return HttpResponseRedirect(reverse("play:followers_view", kwargs={"username": request.user.username}))
+
+
+@newrelic.agent.function_trace()
+def follow_list_view(request, username, followers):
+    """Who follows `username` (followers=True), or whom they follow; friends are marked."""
+    profile_user = get_object_or_404(User, username=username)
+    if followers:
+        people = User.objects.filter(following_set__following=profile_user)
+        if request.user == profile_user:
+            Follow.objects.filter(following=profile_user, seen=False).update(seen=True)
+    else:
+        people = User.objects.filter(follower_set__follower=profile_user)
+    return render(request, "play/follow_list.html", {
+        "profile_user": profile_user,
+        "followers": followers,
+        "people": people.select_related("avatar").order_by("username"),
+        "friends": friend_ids(profile_user),
+    })
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def feed_view(request):
+    """The last two weeks of wins, losses and new badges from the players you follow."""
+    since = timezone.now().date() - datetime.timedelta(days=14)
+    followed = Follow.objects.filter(follower=request.user).values_list("following_id", flat=True)
+    games = (Game.objects.filter(user__in=followed, game_completed=True, date__gte=since)
+             .select_related("user__avatar").order_by("-pk")[:50])
+    badges = (Achievement.objects.filter(user__in=followed, game__date__gte=since)
+              .select_related("user__avatar", "game").order_by("-game_id")[:50])
+
+    def finished(game):
+        return utc_datetime(game.date, game.start_time) + (game.duration or datetime.timedelta())
+
+    items = [{"when": finished(g), "user": g.user, "game": g} for g in games]
+    items += [{"when": finished(a.game), "user": a.user, "badge": achievements.badge(a.code, a.tier), "game": a.game}
+              for a in badges]
+    items.sort(key=lambda item: item["when"], reverse=True)
+    return render(request, "play/feed.html", {"items": items[:50], "follows_anyone": followed.exists()})
 
 
 @newrelic.agent.function_trace()
@@ -808,7 +869,10 @@ def user_profile(request, username):
             "profile_user": profile_user,
             "game_history": game_history,
             "profile_initials": profile_initials,
-            "is_friend": 'Follow', # TODO
+            "followers_count": Follow.objects.filter(following=profile_user).count(),
+            "following_count": Follow.objects.filter(follower=profile_user).count(),
+            "is_following": request.user.is_authenticated and Follow.objects.filter(follower=request.user, following=profile_user).exists(),
+            "follows_you": request.user.is_authenticated and Follow.objects.filter(follower=profile_user, following=request.user).exists(),
             "player_stats": player_stats,
             "is_history_empty": is_history_empty,
             "streak": current_streak(profile_user),
@@ -834,6 +898,11 @@ def leaderboard_view(request):
     
     top_games, request_game_mode = return_top_games(request_game_mode)
 
+    # friends only: you and the players you follow who follow you back (ranks stay the global ones)
+    friends_only = request.GET.get('friends') == '1' and request.user.is_authenticated
+    if friends_only:
+        top_games = top_games.filter(user_id__in=friend_ids(request.user) | {request.user.pk})
+
     top_games = sorted(list(top_games), key=lambda x: x.rank, reverse=False)
 
     Leaderboard_game_modes.remove(request_game_mode)
@@ -848,6 +917,7 @@ def leaderboard_view(request):
             "top_games": top_games,
             "game_mode": request_game_mode,
             "other_modes": Leaderboard_game_modes,
+            "friends_only": friends_only,
         }
     )
 

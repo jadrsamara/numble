@@ -11,7 +11,7 @@ from collections import Counter
 
 from django.db import transaction
 
-from .models import Achievement, Game, Leaderboard
+from .models import Achievement, Follow, Game, Leaderboard
 
 TIERS = ["bronze", "silver", "gold", "legendary"]
 MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
@@ -30,6 +30,7 @@ FAMILIES = [
     ("unbeaten", "🛡️", "Unbeaten", "wins in a row without a loss", [25, 100, 250, 500]),
     ("podium", "🥇", "Podium", "best leaderboard rank (top 10, top 3, then #1)", [10, 3, 1, None]),
     ("collector", "📊", "Board Collector", "modes with you on the leaderboard at once", [None, 2, 4, 6]),
+    ("popular", "🤝", "Popular", "followers", [3, 10, 25, 50]),
     ("on_fire", "🔥", "On Fire", "days in a row with a win", [3, 7, 30, 100]),
     ("daily_run", "🗓️", "Daily Ritual", "days in a row winning the daily", [3, 7, 30, 100]),
     ("dailies", "📅", "Daily Devotee", "dailies won", [7, 30, 100, 365]),
@@ -135,6 +136,9 @@ def evaluate(user):
         credit("podium", row.rank, row.game_id)
     if board:
         credit("collector", stats["collector"], max(row.game_id for row in board))
+
+    stats["popular"] = Follow.objects.filter(following=user).count()
+    credit("popular", stats["popular"], None)
 
     for code, tier, game_id in Achievement.objects.filter(user=user).values_list("code", "tier", "game_id"):
         found.setdefault((code, tier), game_id)  # once earned, a badge stays even if the rank is lost

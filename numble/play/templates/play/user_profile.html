@@ -27,8 +27,16 @@
                         <a href="{% url 'play:edit_profile_view' %}" class="btn btn-sm btn-info" style="color: aliceblue;">Edit Profile</a>
                         <a href="{% url 'play:avatar_view' %}" class="btn btn-sm btn-info" style="color: aliceblue;">{% if profile_avatar %}Edit avatar{% else %}Create your avatar{% endif %}</a>
                         {% endif %}
-                        {% if profile_user != request.user %}
-                        <a href="#" class="btn btn-sm btn-info" style="color: aliceblue;">{{ is_friend }}</a>
+                        <p class="card-text">
+                            <a href="{% url 'play:followers_view' profile_user.username %}">{{ followers_count }} follower{{ followers_count|pluralize }}</a> ·
+                            <a href="{% url 'play:following_view' profile_user.username %}">{{ following_count }} following</a>
+                        </p>
+                        {% if profile_user != request.user and profile_user.username != 'Anonymous' %}
+                        {% if is_following and follows_you %}<span class="friend-tag">🤝 Friends</span>{% elif follows_you %}<span class="friend-tag">Follows you</span>{% endif %}
+                        <form method="post" action="{% url 'play:follow_view' profile_user.username %}" style="display: inline;">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-info" style="color: aliceblue;">{% if is_following %}Unfollow{% elif follows_you %}Follow back{% else %}Follow{% endif %}</button>
+                        </form>
                         {% endif %}
                         <br>
                     </div>

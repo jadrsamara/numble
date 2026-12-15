@@ -22,3 +22,7 @@
 .avatar { border-radius: 50%; vertical-align: middle; flex-shrink: 0; }
 .profile-avatar .avatar { margin-top: 1rem; }
 .avatar-preview .avatar { box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .15); }
+/* social */
+.person-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .5rem 0; border-bottom: 1px solid var(--bs-border-color); }
+.person-row a { text-decoration: none; }
+.friend-tag { font-size: .8rem; padding: .1rem .5rem; border-radius: 1rem; background: #d6f5e3; color: #1e6b41; margin-right: .3rem; }

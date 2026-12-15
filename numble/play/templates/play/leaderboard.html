@@ -19,6 +19,12 @@
             {% endfor %}
         </select>
     </div>
+    {% if user.is_authenticated %}
+    <p style="text-align: center;">
+        {% if friends_only %}<a href="?game_mode={{ game_mode }}">Everyone</a> · <b>Friends</b>
+        {% else %}<b>Everyone</b> · <a href="?game_mode={{ game_mode }}&friends=1">Friends</a>{% endif %}
+    </p>
+    {% endif %}
 
     <br>
 
@@ -71,7 +77,7 @@
     function redirect(selectObj) {
         let idx = selectObj.selectedIndex;
         let which = selectObj.options[idx].value;
-        location.replace(`{% url 'play:leaderboard_view' %}?game_mode=${which}`)
+        location.replace(`{% url 'play:leaderboard_view' %}?game_mode=${which}{% if friends_only %}&friends=1{% endif %}`)
     }
 </script>
 

@@ -1,7 +1,7 @@
 from django import template
 import newrelic.agent
 
-from .. models import Game, current_streak, dailies_won
+from .. models import Follow, Game, current_streak, dailies_won
 from .. import avatars
 
 register = template.Library()
@@ -187,3 +187,8 @@ def convert_to_readable_time(time):
 @register.simple_tag
 def avatar(user, size=24, fallback=""):
     return avatars.of(user, size, fallback)
+
+
+@register.simple_tag
+def new_followers(user):
+    return Follow.objects.filter(following=user, seen=False).count()

@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
 from . import achievements, avatars
-from .models import Achievement, Avatar, Game, Leaderboard, ResetPassword, Streak
+from .models import Achievement, Avatar, Follow, Game, Leaderboard, ResetPassword, Streak, friend_ids
 
 PASSWORD = "S3cret-Pa55word!"
 MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
@@ -757,6 +757,131 @@ class AvatarTests(TestCase):
         self.assertEqual(page.content.decode().count('<svg class="avatar" width="24"'), 3)
         avatar_queries = [q["sql"] for q in queries if "play_avatar" in q["sql"]]
         self.assertEqual(len(avatar_queries), 2)  # the board (joined) and the navbar, not one per row
+
+
+class SocialTests(TestCase):
+    def setUp(self):
+        self.alice = logged_in_client("alice")
+        self.bob = logged_in_client("bobby")
+
+    def follow(self, client, username):
+        return client.post(f"/user/{username}/follow/")
+
+    def test_follow_and_unfollow(self):
+        response = self.follow(self.alice, "bobby")
+        self.assertRedirects(response, "/user/bobby/", fetch_redirect_response=False)
+        self.assertTrue(Follow.objects.filter(follower__username="alice", following__username="bobby").exists())
+        page = self.alice.get("/user/bobby/")
+        self.assertContains(page, "Unfollow")
+        self.assertContains(page, "1 follower")
+        self.follow(self.alice, "bobby")
+        self.assertFalse(Follow.objects.exists())
+        self.assertContains(self.alice.get("/user/bobby/"), "0 followers")
+
+    def test_follow_back_makes_friends(self):
+        self.follow(self.alice, "bobby")
+        self.assertContains(self.bob.get("/user/alice/"), "Follow back")
+        self.assertContains(self.bob.get("/user/alice/"), "Follows you")
+        self.follow(self.bob, "alice")
+        self.assertContains(self.bob.get("/user/alice/"), "🤝 Friends")
+        self.assertEqual(friend_ids(User.objects.get(username="alice")), {User.objects.get(username="bobby").pk})
+        self.assertContains(self.alice.get("/user/alice/followers/"), "🤝 Friends")
+
+    def test_cannot_follow_yourself_guests_or_the_guest_account(self):
+        self.assertEqual(self.follow(self.alice, "alice").status_code, 400)
+        start_game(Client(), "easy")  # creates the shared guest account
+        self.assertEqual(self.follow(self.alice, "Anonymous").status_code, 400)
+        self.assertEqual(self.follow(Client(), "alice").status_code, 302)  # to login
+        self.assertEqual(self.follow(self.alice, "nobody").status_code, 404)
+        self.assertEqual(self.alice.get("/user/bobby/follow/").status_code, 405)
+        self.assertFalse(Follow.objects.exists())
+        self.assertNotContains(self.alice.get("/user/alice/"), ">Follow<")
+
+    def test_remove_a_follower(self):
+        self.follow(self.bob, "alice")
+        page = self.alice.get("/user/alice/followers/")
+        self.assertContains(page, "bobby")
+        self.assertContains(page, "Remove")
+        self.assertNotContains(self.bob.get("/user/alice/followers/"), "Remove")  # only the owner can
+        self.alice.post("/user/bobby/remove_follower/")
+        self.assertFalse(Follow.objects.exists())
+
+    def test_removing_only_touches_your_own_followers(self):
+        carol = logged_in_client("carol")
+        self.follow(self.bob, "carol")
+        self.alice.post("/user/bobby/remove_follower/")
+        self.assertTrue(Follow.objects.filter(following__username="carol").exists())
+
+    def test_lists(self):
+        self.follow(self.alice, "bobby")
+        self.assertContains(self.bob.get("/user/alice/following/"), "bobby")
+        self.assertContains(Client().get("/user/bobby/followers/"), "alice")  # public
+        self.assertContains(Client().get("/user/alice/followers/"), "No followers yet.")
+        self.assertEqual(Client().get("/user/nobody/followers/").status_code, 404)
+
+    def test_new_follower_marker_until_seen(self):
+        self.follow(self.alice, "bobby")
+        self.assertContains(self.bob.get("/play/"), "🔔 1")
+        self.assertNotContains(self.alice.get("/play/"), "🔔")
+        self.bob.get("/user/bobby/followers/")
+        self.assertNotContains(self.bob.get("/play/"), "🔔")
+        self.alice.get("/user/bobby/followers/")  # someone else looking doesn't mark it seen
+        self.follow(logged_in_client("carol"), "bobby")
+        self.alice.get("/user/bobby/followers/")
+        self.assertContains(self.bob.get("/play/"), "🔔 1")
+
+    def test_friends_leaderboard(self):
+        carol = logged_in_client("carol")
+        for client in [self.alice, self.bob, carol]:
+            win(client, start_game(client, "easy"))
+        self.follow(self.alice, "bobby")
+        self.follow(self.bob, "alice")
+        self.follow(self.alice, "carol")  # carol doesn't follow back: not a friend
+        page = self.alice.get("/leaderboard/?game_mode=easy&friends=1")
+        names = [lb.user.username for lb in page.context["top_games"]]
+        self.assertEqual(sorted(names), ["alice", "bobby"])
+        self.assertContains(page, "<b>Friends</b>", html=False)
+        everyone = self.alice.get("/leaderboard/?game_mode=easy")
+        self.assertEqual(len(everyone.context["top_games"]), 3)
+        self.assertEqual(len(Client().get("/leaderboard/?game_mode=easy&friends=1").context["top_games"]), 3)  # guests: everyone
+
+    def test_feed(self):
+        self.assertContains(self.alice.get("/feed/"), "Follow players")
+        self.follow(self.alice, "bobby")
+        won = start_game(self.bob, "easy")
+        win(self.bob, won)
+        lost = start_game(self.bob, "medium")
+        self.bob.post(f"/games/medium/{lost.pk}/forfeit/")
+        mine = start_game(self.alice, "hard")
+        win(self.alice, mine)
+        feed = self.alice.get("/feed/")
+        self.assertContains(feed, f"/games/easy/{won.pk}/")
+        self.assertContains(feed, "Game forfeited")
+        self.assertContains(feed, "earned")  # bobby's first-win badges
+        self.assertNotContains(feed, f"/games/hard/{mine.pk}/")  # not your own games
+        self.assertEqual(Client().get("/feed/").status_code, 302)
+
+    def test_feed_skips_old_games_and_old_badges(self):
+        self.follow(self.alice, "bobby")
+        bob = User.objects.get(username="bobby")
+        for _ in range(3):
+            past_game(bob, day=30)
+        win(self.bob, start_game(self.bob, "easy"))  # saves the old Winner badge now, quietly
+        feed = self.alice.get("/feed/").content.decode()
+        self.assertNotIn("Winner", feed)
+        self.assertEqual(feed.count("won <a"), 1)
+
+    def test_popular_badge(self):
+        for name in ["fan1", "fan2", "fan3"]:
+            self.follow(logged_in_client(name), "alice")
+        found, stats = achievements.evaluate(User.objects.get(username="alice"))
+        self.assertEqual(stats["popular"], 3)
+        self.assertIn(("popular", "bronze"), found)
+
+    def test_deleting_an_account_removes_its_follows(self):
+        self.follow(self.alice, "bobby")
+        User.objects.get(username="alice").delete()
+        self.assertFalse(Follow.objects.exists())
 
 
 class Reveal2DTests(TestCase):
