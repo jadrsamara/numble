@@ -235,7 +235,7 @@ html[data-edge=drip] .card-img-overlay::before { content: ""; position: absolute
 .th-mini .th-join { display: inline-block; margin-top: .2rem; padding: .25rem .7rem; border-radius: 1rem; background: var(--c-accent); color: var(--c-accent-text); font-weight: 700; }
 .th-tabs { display: none; }
 @media (max-width: 1060px) {
-  .th-side { right: 0; top: auto; bottom: 120px; width: auto; justify-items: end; }
+  .th-side { right: 0; top: 202px; width: auto; justify-items: end; }
   .th-side:not(.open) .th-mini { display: none; }
   .th-side.open .th-mini { width: 230px; margin-right: 10px; }
   .th-tabs { display: grid; gap: .35rem; justify-items: end; }
