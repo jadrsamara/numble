@@ -1,0 +1,24 @@
+{% for group in groups %}
+<div class="av-panel" id="panel-{{ group.key }}">
+    {% for slot in group.slots %}
+    {% if group.slots|length > 1 %}<h6>{{ slot.label }}</h6>{% endif %}
+    <div class="av-options{% if slot.color %} av-colors{% endif %}">
+        {% for option in slot.options %}
+        <label class="av-option{% if option.locked %} av-locked{% endif %}" title="{{ option.label }}{% if option.locked %}: unlock with {{ option.locked.name }} ({{ option.locked.tier }}){% endif %}">
+            <input type="radio" name="{{ slot.slot }}" value="{{ option.key }}"{% if option.selected %} checked{% endif %}{% if option.locked %} disabled{% endif %}>
+            {% if option.css %}<span class="av-swatch" style="background: {{ option.css }};"></span>{% else %}{{ option.thumb }}{% endif %}
+            {% if option.locked %}<small>🔒 {{ option.locked.name }} {{ option.locked.tier }}</small>{% elif not option.css %}<small>{{ option.label }}</small>{% endif %}
+        </label>
+        {% endfor %}
+        {% if slot.color %}
+        <label class="av-option av-custom" title="Pick any colour">
+            <input type="radio" name="{{ slot.slot }}" value="{{ slot.custom }}"{% if slot.custom_selected %} checked{% endif %}>
+            <input type="color" value="{{ slot.custom }}" aria-label="Custom {{ slot.label|lower }}"
+                oninput="var r = this.previousElementSibling; r.value = this.value; r.checked = true;">
+        </label>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endfor %}
+{% if oob %}<div id="av-preview" class="avatar-preview" hx-swap-oob="true">{{ preview }}</div>{% endif %}

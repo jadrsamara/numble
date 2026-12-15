@@ -313,18 +313,36 @@ def avatar_view(request):
 
     current = getattr(getattr(request.user, "avatar", None), "parts", avatars.DEFAULT)
     return render(request, "play/avatar.html", {
-        "slots": avatars.choices(earned, current),
-        "preview": avatars.svg(current, 160),
+        "groups": avatars.choices(earned, current),
+        "preview": avatars.svg(current, 140),
+    })
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def avatar_preview_view(request):
+    """The editor redrawn for the parts picked so far (on every change)."""
+    parts = avatars.clean(request.GET)
+    if parts is None:
+        return HttpResponseBadRequest()
+    earned, _ = achievements.evaluate(request.user)
+    return render(request, "play/avatar_panels.html", {
+        "groups": avatars.choices(earned, parts),
+        "preview": avatars.svg(parts, 140),
+        "oob": True,
     })
 
 
 @newrelic.agent.function_trace()
-def avatar_preview_view(request):
-    """The avatar for the parts picked so far (the editor redraws it on every change)."""
-    parts = avatars.clean(request.GET)
-    if parts is None:
-        return HttpResponseBadRequest()
-    return HttpResponse(avatars.svg(parts, 160))
+def achievements_view(request, username):
+    """Every achievement: earned ones in colour (hardest first), the rest greyed; your own progress too."""
+    profile_user = get_object_or_404(User, username=username)
+    found, stats = achievements.evaluate(profile_user) if username != 'Anonymous' else ({}, {})
+    return render(request, "play/achievements.html", {
+        "profile_user": profile_user,
+        "rows": achievements.progress(found, stats),
+        "is_same_user": request.user == profile_user,
+    })
 
 
 @require_http_methods(["POST"])
@@ -863,8 +881,7 @@ def user_profile(request, username):
         request,
         template_name,
         {
-            "badges": achievements.badges(found),
-            "badge_progress": achievements.progress(found, stats) if is_same_user else None,
+            "badges": achievements.badges(found)[:5],  # the hardest; the rest are a click away
             "is_same_user": is_same_user,
             "profile_user": profile_user,
             "game_history": game_history,

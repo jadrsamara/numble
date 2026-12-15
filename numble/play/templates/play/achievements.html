@@ -1,0 +1,31 @@
+{% extends "./base.html" %}
+{% block content %}
+{% load custom_template_tags %}
+
+<title>Numble - {{ profile_user.username }} - achievements</title>
+
+<br>
+<div class="container" style="max-width: 760px;">
+    <h2><a href="{% url 'play:user_profile' profile_user.username %}">{{ profile_user.username }}</a> · Achievements</h2>
+    <p><small>Bronze, silver, gold, then legendary. Hardest first; greyed ones are still to earn.</small></p>
+    <div class="nb-grid">
+        {% for row in rows %}
+        <div class="nb-card{% if not row.tier %} nb-card-locked{% endif %}">
+            {% if row.tier %}{% badge_svg row.code row.tier 64 %}{% else %}{% badge_svg row.code row.shown_tier 64 True %}{% endif %}
+            <b>{{ row.name }}</b>
+            {% if row.tier %}<small class="nb-tier nb-text-{{ row.tier }}">{{ row.tier }}</small>{% endif %}
+            <small class="nb-what">{{ row.what }}</small>
+            {% if is_same_user %}
+            {% if row.next_tier %}
+            {% if row.percent is not None %}<span class="nb-bar"><span style="width: {{ row.percent }}%"></span></span>{% endif %}
+            <small>{{ row.value }} / {{ row.next }} for {{ row.next_tier }}</small>
+            {% else %}
+            <small>All tiers earned</small>
+            {% endif %}
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% endblock %}

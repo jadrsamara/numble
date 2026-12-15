@@ -3,34 +3,29 @@
 
 <title>Numble - Avatar</title>
 
-<br>
-<div class="container" style="max-width: 520px;">
-    <h1 style="text-align: center;">Your avatar</h1>
-    <div class="center-a-div avatar-preview" id="avatar-preview">{{ preview }}</div>
-    <br>
-    <form method="post" action="{% url 'play:avatar_view' %}"
-        hx-get="{% url 'play:avatar_preview_view' %}" hx-trigger="change" hx-target="#avatar-preview"
-        hx-params="not csrfmiddlewaretoken">
+<div class="container av-page">
+    <form class="av-form" method="post" action="{% url 'play:avatar_view' %}"
+        hx-get="{% url 'play:avatar_preview_view' %}" hx-trigger="change[target.name!='tab']" hx-target="#av-panels"
+        hx-params="not csrfmiddlewaretoken,tab">
         {% csrf_token %}
-        {% for slot in slots %}
-        <div class="mb-2">
-            <label class="form-label" for="{{ slot.slot }}"><b>{{ slot.label }}</b></label>
-            <select class="form-select" name="{{ slot.slot }}" id="{{ slot.slot }}">
-                {% for option in slot.options %}
-                <option value="{{ option.key }}"{% if option.selected %} selected{% endif %}{% if option.locked %} disabled{% endif %}>
-                    {{ option.label }}{% if option.locked %} 🔒 {{ option.locked.name }} ({{ option.locked.tier }}){% endif %}
-                </option>
-                {% endfor %}
-            </select>
+        <div class="av-top">
+            <div id="av-preview" class="avatar-preview">{{ preview }}</div>
+            <div class="av-actions">
+                <input class="btn_ blue" type="submit" value="Save avatar">
+                <a href="{% url 'play:user_profile' username=request.user.username %}">Cancel</a>
+            </div>
         </div>
-        {% endfor %}
-        <p><small>🔒 Premium parts unlock with achievements, shown next to each one.</small></p>
-        <div class="center-a-div">
-            <input class="btn_ blue" style="width: max-content;" type="submit" value="Save avatar">
+        <style>{% for group in groups %}.av-form:has(#tab-{{ group.key }}:checked) #panel-{{ group.key }} { display: block; }
+        {% endfor %}</style>
+        <div class="av-tabs">
+            {% for group in groups %}
+            <input type="radio" name="tab" id="tab-{{ group.key }}" value="{{ group.key }}"{% if forloop.first %} checked{% endif %}>
+            <label for="tab-{{ group.key }}">{{ group.label }}</label>
+            {% endfor %}
         </div>
+        <div id="av-panels">{% include "play/avatar_panels.html" %}</div>
+        <p class="av-note"><small>🔒 Locked parts unlock with the achievement named under them.</small></p>
     </form>
-    <div class="dropdown-divider"></div>
-    <p><a href="{% url 'play:user_profile' username=request.user.username %}">Back to profile</a></p>
 </div>
 
 {% endblock %}

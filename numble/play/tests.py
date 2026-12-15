@@ -17,7 +17,7 @@ from django.test import Client, TestCase
 from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
-from . import achievements, avatars
+from . import achievements, avatars, badge_art
 from .models import Achievement, Avatar, Follow, Game, Leaderboard, ResetPassword, Streak, friend_ids
 
 PASSWORD = "S3cret-Pa55word!"
@@ -489,7 +489,7 @@ class AchievementTests(TestCase):
     def test_families_are_well_formed(self):
         codes = [f[0] for f in achievements.FAMILIES]
         self.assertEqual(len(codes), len(set(codes)))
-        for code, icon, name, what, thresholds in achievements.FAMILIES:
+        for code, name, what, thresholds in achievements.FAMILIES:
             with self.subTest(code=code):
                 self.assertEqual(len(thresholds), 4)
                 values = [t for t in thresholds if t is not None]
@@ -497,9 +497,9 @@ class AchievementTests(TestCase):
                 order = sorted(values, reverse=code in achievements.LOWER_IS_BETTER)
                 self.assertEqual(values, order)  # higher tiers are harder
                 self.assertLessEqual(len(code), 30)
-        tiers = [t for f in achievements.FAMILIES for t in f[4] if t is not None]
-        easy = sum(f[4][0] is not None and f[4][0] <= 3 and f[0] not in achievements.LOWER_IS_BETTER for f in achievements.FAMILIES)
-        very_hard = sum(t is not None for f in achievements.FAMILIES for t in f[4][2:])
+        tiers = [t for f in achievements.FAMILIES for t in f[3] if t is not None]
+        easy = sum(f[3][0] is not None and f[3][0] <= 3 and f[0] not in achievements.LOWER_IS_BETTER for f in achievements.FAMILIES)
+        very_hard = sum(t is not None for f in achievements.FAMILIES for t in f[3][2:])
         self.assertGreater(very_hard, easy * 3)  # most badges are hard
         self.assertGreater(len(tiers), 80)
 
@@ -575,14 +575,33 @@ class AchievementTests(TestCase):
         self.assertIn(("lightning", "silver"), shown)
         self.assertNotIn(("lightning", "bronze"), shown)
 
-    def test_progress_only_on_own_profile(self):
+    def test_progress_only_on_own_page(self):
         past_game(self.user)
-        own = self.client.get("/user/player1/")
-        self.assertContains(own, "All achievements and your progress")
-        self.assertContains(own, "1 / 100")  # Winner: 1 win, silver at 100
+        own = self.client.get("/user/player1/achievements/")
+        self.assertContains(own, "1 / 100 for silver")  # Winner: 1 win, silver at 100
+        self.assertContains(own, 'class="nb nb-bronze"')  # earned, in colour
+        self.assertContains(own, "nb-locked", count=len(achievements.FAMILIES) - 1)  # the rest greyed
+        other = Client().get("/user/player1/achievements/")
+        self.assertNotContains(other, "for silver")
+        self.assertContains(other, "Winner")
         logged_in_client("other")
-        self.assertNotContains(self.client.get("/user/other/"), "All achievements and your progress")
         self.assertContains(self.client.get("/user/other/"), "No achievements yet")
+        self.assertContains(self.client.get("/user/other/"), "/user/other/achievements/")  # See all
+
+    def test_profile_shows_the_five_hardest(self):
+        found = {(code, "bronze"): None for code, _, _, t in achievements.FAMILIES if t[0] is not None}
+        found[("flawless", "silver")] = None
+        with mock.patch.object(achievements, "evaluate", return_value=(found, {})):
+            page = self.client.get("/user/player1/").content.decode()
+        self.assertEqual(page.count('class="nb-tile"'), 5)
+        self.assertLess(page.index("Flawless"), page.index("Lightning"))  # silver before bronze
+
+    def test_every_badge_draws_valid_svg(self):
+        from xml.etree import ElementTree
+        for code, *_ in achievements.FAMILIES:
+            for tier in achievements.TIERS:
+                with self.subTest(code=code, tier=tier):
+                    ElementTree.fromstring(str(badge_art.svg(code, tier)))
 
     def test_win_shows_toast_and_saves_badges(self):
         response = win(self.client, start_game(self.client, "easy"))
@@ -669,7 +688,7 @@ class AvatarTests(TestCase):
                     ElementTree.fromstring(str(avatars.svg({**avatars.DEFAULT, slot: key}, 64)))  # well-formed XML
 
     def test_every_premium_part_needs_a_real_badge(self):
-        tiers = {(f[0], t) for f in achievements.FAMILIES for t, v in zip(achievements.TIERS, f[4]) if v is not None}
+        tiers = {(f[0], t) for f in achievements.FAMILIES for t, v in zip(achievements.TIERS, f[3]) if v is not None}
         premium = [o[2] for options in avatars.PARTS.values() for o in options.values() if o[2]]
         self.assertGreaterEqual(len(premium), 10)
         for badge in premium:
@@ -686,11 +705,11 @@ class AvatarTests(TestCase):
         self.assertNotContains(self.client.get("/user/other/"), "Create your avatar")
 
     def test_create_and_show_everywhere(self):
-        response = self.save(hair="spiky", hair_color="pink", eyes="happy", extra="glasses")
+        response = self.save(hair="spiky", hair_color="pink", eyes="happy", glasses="round")
         self.assertRedirects(response, "/user/player1/", fetch_redirect_response=False)
         self.assertEqual(Avatar.objects.get(user=self.user).parts["hair"], "spiky")
         profile = self.client.get("/user/player1/")
-        self.assertContains(profile, '<svg class="avatar" width="96"')
+        self.assertContains(profile, '<svg class="avatar" width="80"')
         self.assertContains(profile, "Edit avatar")
         self.assertContains(profile, '<svg class="avatar" width="22"')  # navbar
         game = start_game(self.client, "easy")
@@ -712,30 +731,41 @@ class AvatarTests(TestCase):
 
     def test_editor_marks_locked_parts(self):
         page = self.client.get("/account/avatar/")
-        self.assertContains(page, '<option value="crown" disabled>', html=False)
-        self.assertContains(page, "🔒 Podium (gold)")
+        self.assertContains(page, 'name="hat" value="crown" disabled>', html=False)
+        self.assertContains(page, "🔒 Podium gold")
 
     def test_locked_part_cannot_be_saved(self):
-        self.assertEqual(self.save(extra="crown").status_code, 400)
+        self.assertEqual(self.save(hat="crown").status_code, 400)
         self.assertFalse(Avatar.objects.exists())
 
     def test_badge_unlocks_its_part(self):
         win(self.client, start_game(self.client, "easy"))  # #1 on the board: Podium gold
         page = self.client.get("/account/avatar/")
-        self.assertContains(page, '<option value="crown">', html=False)
-        self.assertEqual(self.save(extra="crown").status_code, 302)
+        self.assertContains(page, 'name="hat" value="crown">', html=False)
+        self.assertEqual(self.save(hat="crown").status_code, 302)
 
     def test_unknown_values_are_rejected(self):
         for slot, value in [("hair", "mullet"), ("background", "#000"), ("skin", '"><script>alert(1)</script>')]:
             with self.subTest(slot=slot):
                 self.assertEqual(self.save(**{slot: value}).status_code, 400)
+        self.assertEqual(self.save(hair="buzz", eyes="#ffffff").status_code, 400)  # colours only in colour slots
         self.assertFalse(Avatar.objects.exists())
+
+    def test_custom_colours(self):
+        self.assertEqual(self.save(hair_color="#12AB9F", skin="#7fff00").status_code, 302)
+        parts = Avatar.objects.get(user=self.user).parts
+        self.assertEqual((parts["hair_color"], parts["skin"]), ("#12ab9f", "#7fff00"))
+        self.assertContains(self.client.get("/user/player1/"), 'fill="#12ab9f"')
+        page = self.client.get("/account/avatar/")
+        self.assertContains(page, 'name="hair_color" value="#12ab9f" checked', html=False)  # the custom swatch
 
     def test_preview(self):
         response = self.client.get("/account/avatar/preview/", {**avatars.DEFAULT, "hair": "long"})
-        self.assertContains(response, '<svg class="avatar" width="160"')
+        self.assertContains(response, '<svg class="avatar" width="140"')
+        self.assertContains(response, 'hx-swap-oob="true"')  # the big preview, plus every tile redrawn
         self.assertEqual(self.client.get("/account/avatar/preview/", {"hair": "<x>"}).status_code, 400)
-        self.assertEqual(self.client.get("/account/avatar/preview/", {"extra": "crown"}).status_code, 200)  # preview locked parts
+        self.assertEqual(self.client.get("/account/avatar/preview/", {"hat": "crown"}).status_code, 200)  # preview locked parts
+        self.assertEqual(Client().get("/account/avatar/preview/").status_code, 302)
 
     def test_editor_needs_login(self):
         self.assertEqual(Client().get("/account/avatar/").status_code, 302)
@@ -743,7 +773,7 @@ class AvatarTests(TestCase):
         self.assertFalse(Avatar.objects.exists())
 
     def test_preview_form_keeps_csrf_token_out_of_the_url(self):
-        self.assertContains(self.client.get("/account/avatar/"), 'hx-params="not csrfmiddlewaretoken"')
+        self.assertContains(self.client.get("/account/avatar/"), 'hx-params="not csrfmiddlewaretoken,tab"')
 
     def test_leaderboard_query_count_does_not_grow_with_rows(self):
         for name in ["avatar1", "avatar2", "avatar3"]:
@@ -773,10 +803,10 @@ class SocialTests(TestCase):
         self.assertTrue(Follow.objects.filter(follower__username="alice", following__username="bobby").exists())
         page = self.alice.get("/user/bobby/")
         self.assertContains(page, "Unfollow")
-        self.assertContains(page, "1 follower")
+        self.assertContains(page, "<b>1</b> follower<")
         self.follow(self.alice, "bobby")
         self.assertFalse(Follow.objects.exists())
-        self.assertContains(self.alice.get("/user/bobby/"), "0 followers")
+        self.assertContains(self.alice.get("/user/bobby/"), "<b>0</b> followers")
 
     def test_follow_back_makes_friends(self):
         self.follow(self.alice, "bobby")

@@ -1,1 +1,1 @@
-<span class="badge-chip tier-{{ badge.tier }}" title="{{ badge.name }} ({{ badge.tier }}): {{ badge.text }}">{{ badge.icon }} {{ badge.name }}</span>
+{% load custom_template_tags %}<span class="nb-tile{% if inline %} nb-inline{% endif %}" title="{{ badge.name }} ({{ badge.tier }}): {{ badge.text }}">{% if inline %}{% badge_svg badge.code badge.tier 30 %}{% else %}{% badge_svg badge.code badge.tier 56 %}{% endif %}<span class="nb-name">{{ badge.name }}</span><small class="nb-tier nb-text-{{ badge.tier }}">{{ badge.tier }}</small></span>

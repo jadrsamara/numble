@@ -2,7 +2,7 @@ from django import template
 import newrelic.agent
 
 from .. models import Follow, Game, current_streak, dailies_won
-from .. import avatars
+from .. import avatars, badge_art
 
 register = template.Library()
 
@@ -187,6 +187,11 @@ def convert_to_readable_time(time):
 @register.simple_tag
 def avatar(user, size=24, fallback=""):
     return avatars.of(user, size, fallback)
+
+
+@register.simple_tag
+def badge_svg(code, tier, size=56, locked=False):
+    return badge_art.svg(code, tier, size, locked)
 
 
 @register.simple_tag

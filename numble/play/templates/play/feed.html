@@ -12,7 +12,7 @@
     <div class="person-row">
         <a href="{% url 'play:user_profile' item.user.username %}">{% avatar item.user 32 "👤" %} {{ item.user.username }}</a>
         {% if item.badge %}
-        <span>earned {% with badge=item.badge %}{% include "play/badge.html" %}{% endwith %}</span>
+        <span>earned {% include "play/badge.html" with badge=item.badge inline=True %}</span>
         {% elif item.game.game_won %}
         <span>won <a href="{% url 'play:game_by_id_view' item.game.game_mode item.game.pk %}">{{ item.game.game_mode }}</a> in {{ item.game.number_of_tries }} 🎯 · {{ item.game.duration|convert_to_readable_time }} ⏲️</span>
         {% else %}
