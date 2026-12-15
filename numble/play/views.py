@@ -23,8 +23,8 @@ from secrets import token_urlsafe
 
 from custom_log_handler import redact_url
 
-from .models import Game, Leaderboard, Streak, ResetPassword, current_streak, dailies_won
-from . import achievements
+from .models import Avatar, Game, Leaderboard, Streak, ResetPassword, current_streak, dailies_won
+from . import achievements, avatars
 
 
 # OS-backed randomness for game numbers, so answers can't be predicted from previous games.
@@ -297,6 +297,34 @@ def edit_profile_view(request):
     logger_message = 'User profile edited'
     request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
     return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": user.username}))
+
+
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def avatar_view(request):
+    """Build or change your avatar; premium parts need the badge shown next to them."""
+    earned, _ = achievements.evaluate(request.user)
+    if request.method == "POST":
+        parts = avatars.clean(request.POST, earned)
+        if parts is None:
+            return HttpResponseBadRequest()
+        Avatar.objects.update_or_create(user=request.user, defaults={"parts": parts})
+        return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": request.user.username}))
+
+    current = getattr(getattr(request.user, "avatar", None), "parts", avatars.DEFAULT)
+    return render(request, "play/avatar.html", {
+        "slots": avatars.choices(earned, current),
+        "preview": avatars.svg(current, 160),
+    })
+
+
+@newrelic.agent.function_trace()
+def avatar_preview_view(request):
+    """The avatar for the parts picked so far (the editor redraws it on every change)."""
+    parts = avatars.clean(request.GET)
+    if parts is None:
+        return HttpResponseBadRequest()
+    return HttpResponse(avatars.svg(parts, 160))
 
 
 @newrelic.agent.function_trace()
@@ -799,11 +827,9 @@ def leaderboard_view(request):
 
     @newrelic.agent.function_trace()
     def return_top_games(request_game_mode):
-        if request_game_mode in Leaderboard_game_modes:
-            top_games = Leaderboard.objects.filter(game_mode=request_game_mode)
-        else:
-            top_games = Leaderboard.objects.filter(game_mode='easy')
+        if request_game_mode not in Leaderboard_game_modes:
             request_game_mode = 'easy'
+        top_games = Leaderboard.objects.filter(game_mode=request_game_mode).select_related('game', 'user__avatar')
         return top_games, request_game_mode
     
     top_games, request_game_mode = return_top_games(request_game_mode)

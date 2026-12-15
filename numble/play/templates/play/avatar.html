@@ -1,0 +1,36 @@
+{% extends "./base.html" %}
+{% block content %}
+
+<title>Numble - Avatar</title>
+
+<br>
+<div class="container" style="max-width: 520px;">
+    <h1 style="text-align: center;">Your avatar</h1>
+    <div class="center-a-div avatar-preview" id="avatar-preview">{{ preview }}</div>
+    <br>
+    <form method="post" action="{% url 'play:avatar_view' %}"
+        hx-get="{% url 'play:avatar_preview_view' %}" hx-trigger="change" hx-target="#avatar-preview"
+        hx-params="not csrfmiddlewaretoken">
+        {% csrf_token %}
+        {% for slot in slots %}
+        <div class="mb-2">
+            <label class="form-label" for="{{ slot.slot }}"><b>{{ slot.label }}</b></label>
+            <select class="form-select" name="{{ slot.slot }}" id="{{ slot.slot }}">
+                {% for option in slot.options %}
+                <option value="{{ option.key }}"{% if option.selected %} selected{% endif %}{% if option.locked %} disabled{% endif %}>
+                    {{ option.label }}{% if option.locked %} 🔒 {{ option.locked.name }} ({{ option.locked.tier }}){% endif %}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endfor %}
+        <p><small>🔒 Premium parts unlock with achievements, shown next to each one.</small></p>
+        <div class="center-a-div">
+            <input class="btn_ blue" style="width: max-content;" type="submit" value="Save avatar">
+        </div>
+    </form>
+    <div class="dropdown-divider"></div>
+    <p><a href="{% url 'play:user_profile' username=request.user.username %}">Back to profile</a></p>
+</div>
+
+{% endblock %}

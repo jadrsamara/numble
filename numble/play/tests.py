@@ -17,8 +17,8 @@ from django.test import Client, TestCase
 from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
-from . import achievements
-from .models import Achievement, Game, Leaderboard, ResetPassword, Streak
+from . import achievements, avatars
+from .models import Achievement, Avatar, Game, Leaderboard, ResetPassword, Streak
 
 PASSWORD = "S3cret-Pa55word!"
 MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
@@ -651,6 +651,112 @@ class AchievementTests(TestCase):
         win(self.client, start_game(self.client, "easy"))
         Game.objects.all().delete()
         self.assertTrue(Achievement.objects.filter(code="wins").exists())
+
+
+class AvatarTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+        self.user = User.objects.get(username="player1")
+
+    def save(self, **parts):
+        return self.client.post("/account/avatar/", {**avatars.DEFAULT, **parts})
+
+    def test_every_option_draws_valid_svg(self):
+        from xml.etree import ElementTree
+        for slot, options in avatars.PARTS.items():
+            for key in options:
+                with self.subTest(slot=slot, option=key):
+                    ElementTree.fromstring(str(avatars.svg({**avatars.DEFAULT, slot: key}, 64)))  # well-formed XML
+
+    def test_every_premium_part_needs_a_real_badge(self):
+        tiers = {(f[0], t) for f in achievements.FAMILIES for t, v in zip(achievements.TIERS, f[4]) if v is not None}
+        premium = [o[2] for options in avatars.PARTS.values() for o in options.values() if o[2]]
+        self.assertGreaterEqual(len(premium), 10)
+        for badge in premium:
+            self.assertIn(badge, tiers)
+        for slot, options in avatars.PARTS.items():
+            self.assertIsNone(options[avatars.DEFAULT[slot]][2], slot)  # defaults are free
+
+    def test_no_avatar_keeps_initials_and_offers_to_create_one(self):
+        page = self.client.get("/user/player1/")
+        self.assertContains(page, "FL")  # First Last
+        self.assertContains(page, "Create your avatar")
+        self.assertNotContains(page, '<svg class="avatar"')
+        logged_in_client("other")
+        self.assertNotContains(self.client.get("/user/other/"), "Create your avatar")
+
+    def test_create_and_show_everywhere(self):
+        response = self.save(hair="spiky", hair_color="pink", eyes="happy", extra="glasses")
+        self.assertRedirects(response, "/user/player1/", fetch_redirect_response=False)
+        self.assertEqual(Avatar.objects.get(user=self.user).parts["hair"], "spiky")
+        profile = self.client.get("/user/player1/")
+        self.assertContains(profile, '<svg class="avatar" width="96"')
+        self.assertContains(profile, "Edit avatar")
+        self.assertContains(profile, '<svg class="avatar" width="22"')  # navbar
+        game = start_game(self.client, "easy")
+        self.assertContains(win(self.client, game), '<svg class="avatar" width="18"')  # game stats
+        self.assertContains(self.client.get(f"/games/easy/{game.pk}/"), '<svg class="avatar" width="18"')
+        self.assertContains(self.client.get("/leaderboard/?game_mode=easy"), '<svg class="avatar" width="24"')
+
+    def test_players_without_avatar_look_as_before(self):
+        game = start_game(self.client, "easy")
+        self.assertContains(win(self.client, game), "👤 player1")
+        board = self.client.get("/leaderboard/?game_mode=easy").content.decode()
+        self.assertNotIn('<svg class="avatar"', board)
+
+    def test_change_avatar(self):
+        self.save(hair="bun")
+        self.save(hair="curly")
+        self.assertEqual(Avatar.objects.get(user=self.user).parts["hair"], "curly")
+        self.assertEqual(Avatar.objects.count(), 1)
+
+    def test_editor_marks_locked_parts(self):
+        page = self.client.get("/account/avatar/")
+        self.assertContains(page, '<option value="crown" disabled>', html=False)
+        self.assertContains(page, "🔒 Podium (gold)")
+
+    def test_locked_part_cannot_be_saved(self):
+        self.assertEqual(self.save(extra="crown").status_code, 400)
+        self.assertFalse(Avatar.objects.exists())
+
+    def test_badge_unlocks_its_part(self):
+        win(self.client, start_game(self.client, "easy"))  # #1 on the board: Podium gold
+        page = self.client.get("/account/avatar/")
+        self.assertContains(page, '<option value="crown">', html=False)
+        self.assertEqual(self.save(extra="crown").status_code, 302)
+
+    def test_unknown_values_are_rejected(self):
+        for slot, value in [("hair", "mullet"), ("background", "#000"), ("skin", '"><script>alert(1)</script>')]:
+            with self.subTest(slot=slot):
+                self.assertEqual(self.save(**{slot: value}).status_code, 400)
+        self.assertFalse(Avatar.objects.exists())
+
+    def test_preview(self):
+        response = self.client.get("/account/avatar/preview/", {**avatars.DEFAULT, "hair": "long"})
+        self.assertContains(response, '<svg class="avatar" width="160"')
+        self.assertEqual(self.client.get("/account/avatar/preview/", {"hair": "<x>"}).status_code, 400)
+        self.assertEqual(self.client.get("/account/avatar/preview/", {"extra": "crown"}).status_code, 200)  # preview locked parts
+
+    def test_editor_needs_login(self):
+        self.assertEqual(Client().get("/account/avatar/").status_code, 302)
+        self.assertEqual(Client().post("/account/avatar/", avatars.DEFAULT).status_code, 302)
+        self.assertFalse(Avatar.objects.exists())
+
+    def test_preview_form_keeps_csrf_token_out_of_the_url(self):
+        self.assertContains(self.client.get("/account/avatar/"), 'hx-params="not csrfmiddlewaretoken"')
+
+    def test_leaderboard_query_count_does_not_grow_with_rows(self):
+        for name in ["avatar1", "avatar2", "avatar3"]:
+            client = logged_in_client(name)
+            client.post("/account/avatar/", avatars.DEFAULT)
+            win(client, start_game(client, "easy"))
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as queries:
+            page = self.client.get("/leaderboard/?game_mode=easy")
+        self.assertEqual(page.content.decode().count('<svg class="avatar" width="24"'), 3)
+        avatar_queries = [q["sql"] for q in queries if "play_avatar" in q["sql"]]
+        self.assertEqual(len(avatar_queries), 2)  # the board (joined) and the navbar, not one per row
 
 
 class Reveal2DTests(TestCase):
