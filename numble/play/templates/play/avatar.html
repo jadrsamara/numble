@@ -1,0 +1,31 @@
+{% extends "./base.html" %}
+{% block content %}
+
+<title>Numble - Avatar</title>
+
+<div class="container av-page">
+    <form class="av-form" method="post" action="{% url 'play:avatar_view' %}"
+        hx-get="{% url 'play:avatar_preview_view' %}" hx-trigger="change" hx-target="#av-panels"
+        hx-params="not csrfmiddlewaretoken" hx-sync="this:replace">
+        {% csrf_token %}
+        <div class="av-top">
+            <div id="av-preview" class="avatar-preview">{{ preview }}</div>
+            <div class="av-actions">
+                <input class="btn_ blue" type="submit" value="Save avatar">
+                <button class="av-random" type="button" hx-get="{% url 'play:avatar_preview_view' %}" hx-target="#av-panels"
+                    hx-include="closest form" hx-params="tab,random" hx-vals='{"random": 1}'>🎲 Randomize</button>
+                <a href="{% url 'play:user_profile' username=request.user.username %}">Cancel</a>
+            </div>
+        </div>
+        <div class="av-tabs">
+            {% for tab in editor.tabs %}
+            <input type="radio" name="tab" id="tab-{{ tab.key }}" value="{{ tab.key }}"{% if tab.open %} checked{% endif %}>
+            <label for="tab-{{ tab.key }}">{{ tab.label }}</label>
+            {% endfor %}
+        </div>
+        <div id="av-panels">{% include "play/avatar_panels.html" %}</div>
+        <p class="av-note"><small>🔒 Locked parts unlock with the achievement named under them.</small></p>
+    </form>
+</div>
+
+{% endblock %}

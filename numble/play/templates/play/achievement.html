@@ -1,0 +1,43 @@
+{% extends "./base.html" %}
+{% block content %}
+{% load custom_template_tags %}
+
+<title>Numble - {{ profile_user.username }} - {{ family.name }}</title>
+
+<br>
+<div class="container" style="max-width: 640px;">
+    <a href="{% url 'play:achievements_view' profile_user.username %}">← {{ profile_user.username }}'s achievements</a>
+    <div class="ach-head">
+        {% if family.tier %}{% badge_svg family.code family.tier 96 %}{% else %}{% badge_svg family.code family.shown_tier 96 True %}{% endif %}
+        <div>
+            <h2>{{ family.name }}</h2>
+            <p>{{ family.about }}</p>
+            {% if is_same_user %}<p class="ach-now">You: <b>{{ family.value }}</b> <small>{{ family.what }}</small></p>{% endif %}
+        </div>
+    </div>
+
+    <ol class="ach-tiers">
+        {% for tier in family.tiers %}
+        <li class="ach-tier{% if tier.earned %} ach-earned{% endif %}">
+            {% badge_svg tier.code tier.tier 56 tier.earned|yesno:",True" %}
+            <div class="ach-body">
+                <b class="nb-tier nb-text-{{ tier.tier }}">{{ tier.tier }}</b>
+                <span>{{ tier.text|capfirst }}</span>
+                {% if tier.earned %}
+                <small class="ach-done">✓ Earned{% if tier.earned_at %} {{ tier.earned_at|date:"M j, Y" }}{% endif %}</small>
+                {% elif is_same_user %}
+                {% if tier.percent is not None %}<span class="nb-bar"><span style="width: {{ tier.percent }}%"></span></span>{% endif %}
+                <small>{{ family.value }} / {{ tier.goal }}</small>
+                {% endif %}
+                {% if tier.unlocks %}
+                <div class="ach-unlocks">
+                    {% for label, section, thumb in tier.unlocks %}<span title="{{ label }} ({{ section|lower }})">{{ thumb }}<small>{{ label }}</small><small class="ach-section">{{ section }}</small></span>{% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+</div>
+
+{% endblock %}

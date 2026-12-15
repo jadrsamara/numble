@@ -1,0 +1,11 @@
+{# Under "Play again" on the player's own finished game: to the challenge page (send the puzzle to friends, see results). #}
+{% if user.is_authenticated and game.game_mode in "easy medium hard blind 2d" %}
+<a class="nb-challenge-link" href="{% url 'play:challenge_board_view' game.pk %}">
+    {% if game.challenge %}⚔️ See how you did vs {{ game.challenge.original.user.username }}
+    {% else %}⚔️ Challenge a friend{% with n=game.challenges.count %}{% if n %} · {{ n }} played{% endif %}{% endwith %}{% endif %} →</a>
+{% endif %}
+{# and one line per seasonal challenge this win counted toward #}
+{% load custom_template_tags %}{% event_wins game as won_events %}{% for e in won_events %}
+{% if e.earned %}<a class="th-after unlocked th-cta" href="{% url 'play:avatar_view' %}"><span class="th-big">{{ e.art|safe }}</span><b>Unlocked: {{ e.item }}!</b><span>+ {{ e.badge }} badge, yours to keep · Wear it →</span></a>
+{% else %}<div class="th-after"><span>{{ e.emoji }}</span><span class="th-bar"><i style="width:{{ e.percent }}%"></i></span><b>{{ e.have }}/{{ e.need }}</b><span>{{ e.item }}</span></div>{% endif %}
+{% endfor %}

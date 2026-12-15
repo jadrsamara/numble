@@ -1,0 +1,5 @@
+{% if game.game_mode == 'past' %}
+<p class="nb-fun">📚 The daily of {{ game.past_daily.day|date:"M j" }}, replayed just for fun: it doesn't count for streaks, leaderboards or badges. <a href="{% url 'play:daily_archive_view' %}">More past dailies</a></p>
+{% elif game.challenge %}
+<p class="nb-fun">⚔️ A challenge: the same puzzle <a href="{% url 'play:user_profile' game.challenge.original.user.username %}">{{ game.challenge.original.user.username }}</a> played. Just for fun: it doesn't count for streaks, leaderboards or badges.</p>
+{% endif %}

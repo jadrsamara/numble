@@ -7,7 +7,7 @@
 
 {% if error_message %}<p><strong>{{ error_message }}</strong></p>{% endif %}
 
-<div class="container">
+<div class="container game-2d">
 
     <br>
     <h3>Can you guess the two {{ game_mode_len }}-digit numbers in {{ GAME_TRIES_LIMIT }} tries?</h3>
@@ -15,9 +15,9 @@
 
     <p>The color of the tiles will change to show how close your guess was to the number.</p>
     <ul>
-        <li><span style="color: #e67e22; font-weight: bold;">Orange</span>: correct but in the wrong
+        <li><span class="orange-text">Orange</span>: correct but in the wrong
             spot.</li>
-        <li><span style="color: #2ecc71; font-weight: bold;">Green</span>: correct and in the correct
+        <li><b class="green-text"><span class="cb-off">Green</span><span class="cb-on">Blue</span></b>: correct and in the correct
             spot.</li>
     </ul>
     <p>Note: zero is included making your choices: 0-9.</p>
@@ -25,34 +25,9 @@
     <p>**Note: there is no digit repetition for each number (but the two numbers can have some matching digits).</p>
     
 
+    {% include "play/fun_note.html" %}
     <div id="parent-div">
-        {% for game_try in game_tries_range %}
-        {% get_value_1d game_tries game_try as game_try_1 %}
-        {% get_value_1d game_tries2 game_try as game_try_2 %}
-        <p class="border-top border-2 mt-2">Try #{% increment game_try %}:</p>
-        {% for i in game_mode_range %}
-        <div class="numbers-row">
-            {% if i == game.pivot %}
-                {% for j in game_mode_range %}
-                    {% if j == game.pivot %}
-                    <button type="number" class="btn_ {% get_color_by_numbers game.number game.number2 game_try_1 j %} row-item center-logo">{% get_value_1d game_try_1 j %}</button>
-                    {% else %}
-                    <button type="number" class="btn_ {% get_color_by_number game.number game_try_1 j %} row-item center-logo">{% get_value_1d game_try_1 j %}</button>
-                    {% endif %}
-                {% endfor %}
-
-            {% else %}
-                {% for j in game_mode_range %}
-                    {% if j == game.pivot %}
-                    <button type="number" class="btn_ {% get_color_by_number game.number2 game_try_2 i %} row-item center-logo">{% get_value_1d game_try_2 i %}</button>
-                    {% else %}
-                    <button type="number" class="btn_ gray row-item center-logo" style="visibility: hidden;">-</button>
-                    {% endif %}
-                {% endfor %}
-            {% endif %}
-        </div>
-        {% endfor %}
-        {% endfor %}
+        {% include "play/tries_2d.html" %}
 
         {% if can_current_request_user_play %}
         <div class="border-top border-2 mt-4">Please enter try #{% increment game.number_of_tries %}:</div>
@@ -64,14 +39,17 @@
         {% if can_current_request_user_play %}
         <form hx-post="{% url 'play:game_submit_view' game_mode=game.game_mode game_id=game.pk %}"
             hx-trigger="submit"
-            hx-target="#parent-div">
+            hx-target="#parent-div"
+            hx-disabled-elt="find [type=submit]"
+            hx-sync="this:drop">
             {% csrf_token %}
+            {% include "play/try_number.html" %}
             {% for i in game_mode_range %}
             <div class="numbers-row">
                 {% if i == game.pivot %}
 
                 {% for j in game_mode_range %}
-                <input type="number" id="input_cell{{j}}" name="input_cell{{j}}" maxlength="1" class="btn_ white row-item user-input"
+                <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="input_cell{{j}}" name="input_cell{{j}}" maxlength="1" class="btn_ white row-item user-input"
                     autofocus onfocus="this.select(); this.click();"
                     oninput="javascript: if (this.value.length >= this.maxLength) {this.value = this.value.slice(0, this.maxLength); focusNextElement();}"
                     required>
@@ -80,7 +58,7 @@
 
                 {% for j in game_mode_range %}
                 {% if j == game.pivot %}
-                <input type="number" id="input_cell2_{{i}}" name="input_cell2_{{i}}" maxlength="1" class="btn_ white row-item user-input-vertical"
+                <input type="number" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="input_cell2_{{i}}" name="input_cell2_{{i}}" maxlength="1" class="btn_ white row-item user-input-vertical"
                     autofocus onfocus="this.select(); this.click();"
                     oninput="javascript: if (this.value.length >= this.maxLength) {this.value = this.value.slice(0, this.maxLength); focusNextElement();}"
                     required>
@@ -95,7 +73,7 @@
 
             <br>
             <div class="container d-flex align-items-center justify-content-center flex-column" style="padding: 0px; margin: 0px;">
-                <div class="numbers-row"><input type="submit" class="btn_ blue user-input-submit" value="Submit"></div>
+                <div class="numbers-row"><button type="submit" class="btn_ blue user-input-submit">Submit</button></div>
             </div>
         </form>
         {% endif %}
@@ -105,13 +83,8 @@
 
     {% if game.game_completed %}
     {% if not game.game_won %}
-    <strong>Correct number:</strong>
-    <div class="numbers-row">
-        {% for i in game_mode_range %}
-        <input type="number" id="cell{{i}}{{j}}" name="cell{{i}}{{j}}" maxlength="1" class="btn_ yellow row-item"
-            value="{% get_value_1d game.number i %}" disabled>
-        {% endfor %}
-    </div>
+    {% include "play/answer_2d.html" %}
+
     <br>
 
     {% else %}
@@ -137,11 +110,11 @@
     {% if game.user.username != 'Anonymous' %}
     <a href="{% url 'play:user_profile' game.user.username %}"><span class="half-btn blue no-bg-color" 
         data-bs-toggle="tooltip" data-bs-placement="top" 
-        title="{{ game.user.first_name }} {{ game.user.last_name }}">👤 {{ game.user.username }}</a></span>
+        title="{{ game.user.first_name }} {{ game.user.last_name }}">{% avatar game.user 18 "👤" %} {{ game.user.username }}</a></span>
     {% else %}
     <span class="half-btn blue no-bg-color" 
         data-bs-toggle="tooltip" data-bs-placement="top" 
-        title="{{ game.user.first_name }} {{ game.user.last_name }}">👤 {{ game.user.username }}</span>
+        title="{{ game.user.first_name }} {{ game.user.last_name }}">{% avatar game.user 18 "👤" %} {{ game.user.username }}</span>
     {% endif %}
     <span class="half-btn blue
                 {% if game.game_mode == 'easy' %}green{% endif %}
@@ -162,6 +135,7 @@
 
     <div class="container d-flex align-items-center justify-content-center flex-column m-0 p-0">
         <a id="newgame" href="{% url 'play:play_view' %}"><h2 class="btn_ blue">Play again?</h2></a>
+        {% if game.user == request.user %}{% include "play/challenge.html" %}{% endif %}
     </div>
 
     <script>
@@ -207,55 +181,7 @@
     }
 </script>
 
-<script>
-    document.addEventListener('keydown', function(event) {
-    // Get the currently focused element
-    const focusedElement = document.activeElement;
-    // List of focusable elements
-    const focusableElements = Array.from(document.querySelectorAll('input, button'));
-    const index = focusableElements.indexOf(focusedElement);
-
-    let nextElement = null;
-
-    // Arrow key codes
-    const KEY_CODE_LEFT = 37;
-    const KEY_CODE_UP = 38;
-    const KEY_CODE_RIGHT = 39;
-    const KEY_CODE_DOWN = 40;
-
-    // Function to get the next element based on direction
-    function getNextElement(direction) {
-        if (direction === 'left' || direction === 'up') {
-        return focusableElements[index - 1] || focusableElements[focusableElements.length - 1];
-        } else if (direction === 'right' || direction === 'down') {
-        return focusableElements[index + 1] || focusableElements[0];
-        }
-    }
-
-    // Handle arrow key events
-    switch (event.keyCode) {
-        case KEY_CODE_LEFT:
-        nextElement = getNextElement('left');
-        break;
-        case KEY_CODE_UP:
-        nextElement = getNextElement('up');
-        break;
-        case KEY_CODE_RIGHT:
-        nextElement = getNextElement('right');
-        break;
-        case KEY_CODE_DOWN:
-        nextElement = getNextElement('down');
-        break;
-        default:
-        break;
-    }
-
-    if (nextElement) {
-        event.preventDefault();
-        nextElement.focus();
-    }
-    });
-</script>
+{% include "play/arrow_keys.html" %}
 
 
 {% endblock %}

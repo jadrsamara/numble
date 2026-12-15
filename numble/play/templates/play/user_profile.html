@@ -9,24 +9,30 @@
     <br>
 
     <div class="card-group">
-        <div class="card mb-3 border user_card">
-            <div class="row no_card_flex_wrap">
-                <div class="col" style="text-align: right;">
-                    <span style="font-size: 220%; line-height: 400%;">{{ profile_initials }}</span>
-                </div>
-                <div class="col">
-                    <div class="card-body">
-                        <h5 class="card-title">{{ profile_user.username }}</h5>
-                        <p class="card-text">{{ profile_user.first_name }} {{ profile_user.last_name }}</p>
-                        {% if profile_user == request.user %}
-                        <a href="#" class="btn btn-sm btn-info" style="color: aliceblue;">Edit Profile</a>
-                        {% endif %}
-                        {% if profile_user != request.user %}
-                        <a href="#" class="btn btn-sm btn-info" style="color: aliceblue;">{{ is_friend }}</a>
-                        {% endif %}
-                        <br>
+        <div class="card mb-3 border user_card profile-card">
+            <div class="profile-head">
+                {% avatar profile_user 80 as profile_avatar %}
+                {% if profile_avatar %}{{ profile_avatar }}{% else %}<span class="profile-initials">{{ profile_initials }}</span>{% endif %}
+                <div class="profile-id">
+                    <h5 class="profile-name">{{ profile_user.username }}</h5>
+                    <div>{{ profile_user.first_name }} {{ profile_user.last_name }}</div>
+                    <div class="profile-counts">
+                        <a href="{% url 'play:followers_view' profile_user.username %}"><b>{{ followers_count }}</b> follower{{ followers_count|pluralize }}</a>
+                        <a href="{% url 'play:following_view' profile_user.username %}"><b>{{ following_count }}</b> following</a>
                     </div>
                 </div>
+            </div>
+            <div class="profile-actions">
+                {% if profile_user == request.user %}
+                <a href="{% url 'play:edit_profile_view' %}" class="btn btn-sm btn-info">Edit profile</a>
+                <a href="{% url 'play:avatar_view' %}" class="btn btn-sm btn-info">{% if profile_avatar %}Edit avatar{% else %}Create your avatar{% endif %}</a>
+                {% elif profile_user.username != 'Anonymous' %}
+                <form method="post" action="{% url 'play:follow_view' profile_user.username %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-info">{% if is_following %}Unfollow{% elif follows_you %}Follow back{% else %}Follow{% endif %}</button>
+                </form>
+                {% if is_following and follows_you %}<span class="friend-tag">🤝 Friends</span>{% elif follows_you %}<span class="friend-tag">Follows you</span>{% endif %}
+                {% endif %}
             </div>
         </div>
         <div class="card text-center mb-3 border user_stats_card">
@@ -58,13 +64,29 @@
         </div>
     </div>
 
+    <p class="text-end mb-2"><a href="{% url 'play:stats_view' profile_user.username %}">📊 All stats →</a></p>
+
+    <div class="section-head">
+        <h3>Achievements</h3>
+        <a href="{% url 'play:achievements_view' profile_user.username %}">See all →</a>
+    </div>
+    {% if badges %}
+    <div class="badge-list">
+        {% for badge in badges %}<a href="{% url 'play:achievement_view' profile_user.username badge.code %}">{% include "play/badge.html" %}</a>{% endfor %}
+    </div>
+    {% else %}
+    <h5>No achievements yet</h5>
+    {% endif %}
+    <br>
+
     <h3>Game History</h3>
     {% if not is_history_empty %}
     <h5>Last 5 games:</h5>
     <div class="card-group">
         {% for game in game_history %}
         <div class="card text-center mb-3 border card_override">
-            <div class="card-body">
+            <div class="card-body gh-body">
+                <div>
                 <span class="half-btn blue
                 {% if game.game_mode == 'easy' %}green{% endif %}
                 {% if game.game_mode == 'medium' %}orange{% endif %}
@@ -72,16 +94,14 @@
                 no-bg-color" data-bs-toggle="tooltip" data-bs-placement="top" title="Game Mode">{{ game.game_mode }}</span>
                 <span class="half-btn blue no-bg-color
                 {% if game.game_won %}yellow{% else %}gray{% endif %}" data-bs-toggle="tooltip" data-bs-placement="top" title="Game Result">{% if game.game_won %}Won 🏆{% else %}Loss ❌{% endif %}</span>
-                {% if not game.game_won %}
-                <span class="half-btn gray no-bg-color" data-bs-toggle="tooltip" data-bs-placement="top" title="Loss reason">{{ game.lose_reason }}</span>
-                {% endif %}
                 <br>
                 <span class="half-btn blue no-bg-color" data-bs-toggle="tooltip" data-bs-placement="top" title="Number of Tries">{{ game.number_of_tries }} 🎯</span>
                 <span class="half-btn blue no-bg-color" data-bs-toggle="tooltip" data-bs-placement="top" title="Game Duration">{{ game.duration|convert_to_readable_time}} ⏲️</span>
                 <br>
                 <span class="half-btn blue no-bg-color ht" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ game.date }} {{ game.start_time }}">🗓️ {{ game.date }}</span>
-                <br>
-                <br>
+                {% if not game.game_won %}<br>
+                <span class="half-btn gray no-bg-color" data-bs-toggle="tooltip" data-bs-placement="top" title="Loss reason">{{ game.lose_reason }}</span>{% endif %}
+                </div>
                 <a href="{% url 'play:game_by_id_view' game_mode=game.game_mode game_id=game.pk %}" class="btn btn-primary">View Game</a>
             </div>
         </div>

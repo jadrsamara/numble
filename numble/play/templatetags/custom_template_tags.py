@@ -1,8 +1,8 @@
 from django import template
-from django.utils import timezone
 import newrelic.agent
 
-from .. models import Game, Streak
+from .. models import Follow, counted_games, current_streak, dailies_won, new_reactions
+from .. import avatars, badge_art, events
 
 register = template.Library()
 
@@ -123,20 +123,9 @@ def get_theme(request):
 @register.simple_tag
 @newrelic.agent.function_trace()
 def get_user_stats(user):
-    streak = Streak.objects.filter(user=user).first()
-    if streak == None:
-        streak = 0
-    else:
-        now = timezone.now().date()
-        if now > streak.date:
-            streak = 0 
-        else:
-            streak = streak.streak
-
-    number_of_daily_games = Game.objects.filter(user=user, game_mode='daily', game_completed=True).count()
     return {
-        "dailies": number_of_daily_games,
-        "streak": streak,
+        "dailies": dailies_won(user),
+        "streak": current_streak(user),
     }
 
 
@@ -152,23 +141,10 @@ def get_user_streaks(games, game_mode):
 
     for user in users_dict:
 
-        if game_mode == 'daily':
-            dailies = Game.objects.filter(user=user, game_completed=True, game_mode='daily').count()
-            users_dict[user] = dailies
-        else:
-            streak = Streak.objects.filter(user=user).first()
-            if streak == None:
-                streak = 0
-            else:
-                now = timezone.now().date()
-                if now > streak.date:
-                    streak = 0 
-                else:
-                    streak = streak.streak
-            users_dict[user] = streak
+        users_dict[user] = dailies_won(user) if game_mode == 'daily' else current_streak(user)
 
-        total_games = Game.objects.filter(user=user, game_completed=True).count()
-        total_games_won = Game.objects.filter(user=user, game_completed=True, game_won=True).count()
+        total_games = counted_games().filter(user=user, game_completed=True).count()
+        total_games_won = counted_games().filter(user=user, game_completed=True, game_won=True).count()
         users_wl_raation_dict[user] = f'{(total_games_won/total_games)*100:.2f}'.rstrip('0').rstrip('.')
     
     return (users_dict, users_wl_raation_dict)
@@ -206,3 +182,33 @@ def pretty_time_delta(seconds):
 @newrelic.agent.function_trace()
 def convert_to_readable_time(time):    
     return pretty_time_delta(time.total_seconds())
+
+
+@register.simple_tag
+def avatar(user, size=24, fallback=""):
+    return avatars.of(user, size, fallback)
+
+
+@register.simple_tag
+def badge_svg(code, tier, size=56, locked=False):
+    return badge_art.svg(code, tier, size, locked)
+
+
+@register.simple_tag
+def new_followers(user):
+    return Follow.objects.filter(following=user, seen=False).count()
+
+
+@register.simple_tag
+def new_reaction_count(user):
+    return new_reactions(user).count()
+
+
+@register.simple_tag(takes_context=True)
+def event_state(context):
+    return events.state(context["request"])
+
+
+@register.simple_tag(takes_context=True)
+def event_wins(context, game):
+    return events.won(context["request"], game)

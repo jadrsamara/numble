@@ -1,0 +1,26 @@
+{% load custom_template_tags %}{# Past 2D tries as medium crosses in one row that scrolls sideways, opened at the latest try. #}
+{% if game_tries_range %}<div class="tries-2d">
+    {% for game_try in game_tries_range %}
+    {% get_value_1d game_tries game_try as game_try_1 %}
+    {% get_value_1d game_tries2 game_try as game_try_2 %}
+    <div class="try-2d">
+    {% for i in game_mode_range %}
+    <div class="numbers-row">
+        {% for j in game_mode_range %}
+            {% if i == game.pivot and j == game.pivot %}
+            <button type="button" id="try{% increment game_try %}__2_{{i}}" class="btn_ {% get_color_by_numbers game.number game.number2 game_try_1 j %} row-item center-logo">{% get_value_1d game_try_1 j %}</button>
+            {% elif i == game.pivot %}
+            <button type="button" id="try{% increment game_try %}__1_{{j}}" class="btn_ {% get_color_by_number game.number game_try_1 j %} row-item center-logo">{% get_value_1d game_try_1 j %}</button>
+            {% elif j == game.pivot %}
+            <button type="button" id="try{% increment game_try %}__2_{{i}}" class="btn_ {% get_color_by_number game.number2 game_try_2 i %} row-item center-logo">{% get_value_1d game_try_2 i %}</button>
+            {% else %}
+            <span class="btn_ row-item" style="visibility: hidden;"></span>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% endfor %}
+    <small>#{% increment game_try %}</small>
+    </div>
+    {% endfor %}
+</div>
+<script>document.querySelectorAll('.tries-2d').forEach(function (row) { row.scrollLeft = row.scrollWidth; });</script>{% endif %}

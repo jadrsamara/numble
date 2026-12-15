@@ -5,14 +5,14 @@
 
 <br><br>
 
-<div class="container" style="width: 400px;">
+<div class="container" style="max-width: 400px;">
 
-    <form class="px-4 py-3"
+    <form class="py-3"
         action="{% url 'play:login_done_view' %}{% if request.GET.next %}?next={{ request.GET.next }}{% endif %}" method="post">
         {% csrf_token %}
 
         <legend>
-            <h1>Log in</h1>
+            <h1 style="text-align: center;">Log in</h1>
         </legend>
 
         <div class="mb-3">

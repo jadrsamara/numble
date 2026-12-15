@@ -1,6 +1,8 @@
 {% load static %}
 {% load custom_template_tags %}
 
+{% include "play/try_number.html" with oob=True %}
+{% include "play/badge_toast.html" %}
 <div id="parent-div">
     {% for i in game_tries_range %}
     <div class="numbers-row">
@@ -123,11 +125,11 @@
     {% if game.user.username != 'Anonymous' %}
     <a href="{% url 'play:user_profile' game.user.username %}"><span class="half-btn blue no-bg-color" 
         data-bs-toggle="tooltip" data-bs-placement="top" 
-        title="{{ game.user.first_name }} {{ game.user.last_name }}">👤 {{ game.user.username }}</a></span>
+        title="{{ game.user.first_name }} {{ game.user.last_name }}">{% avatar game.user 18 "👤" %} {{ game.user.username }}</a></span>
     {% else %}
     <span class="half-btn blue no-bg-color" 
         data-bs-toggle="tooltip" data-bs-placement="top" 
-        title="{{ game.user.first_name }} {{ game.user.last_name }}">👤 {{ game.user.username }}</span>
+        title="{{ game.user.first_name }} {{ game.user.last_name }}">{% avatar game.user 18 "👤" %} {{ game.user.username }}</span>
     {% endif %}
     <span class="half-btn blue
                 {% if game.game_mode == 'easy' %}green{% endif %}
@@ -148,6 +150,7 @@
 
     <div class="container d-flex align-items-center justify-content-center flex-column m-0 p-0">
         <a id="newgame" href="{% url 'play:play_view' %}"><h2 class="btn_ blue">Play again?</h2></a>
+        {% if game.user == request.user %}{% include "play/challenge.html" %}{% endif %}
     </div>
 
     <script>

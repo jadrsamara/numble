@@ -1,0 +1,22 @@
+{% extends "./base.html" %}
+{% block content %}
+
+<title>Numble - past dailies</title>
+
+<br>
+<div class="container" style="max-width: 640px;">
+    <h2>📚 Past dailies</h2>
+    <p><small>The daily puzzle of each of the last 30 days. Play each once, just for fun: they don't count for streaks, leaderboards or badges.</small></p>
+    <div class="nb-archive">
+        {% for row in days %}
+        <a href="{% url 'play:past_daily_view' row.day|date:'Y-m-d' %}"
+           class="{% if not row.game %}new{% elif row.game.game_won %}won{% elif row.game.game_completed %}lost{% else %}playing{% endif %}">
+            <b>{{ row.day|date:"D" }}</b> {{ row.day|date:"M j" }}
+            <small>{% if not row.game %}▶ Play{% elif row.game.game_won %}✓ {{ row.game.number_of_tries }} 🎯{% elif row.game.game_completed %}✗ lost{% else %}… playing{% endif %}</small>
+        </a>
+        {% endfor %}
+    </div>
+</div>
+<br><br><br>
+
+{% endblock %}

@@ -12,7 +12,6 @@ urlpatterns = [
     path("", views.index, name="index"),
     path("about/", views.about_view, name="about_view"),
     path("health/", views.health_view, name="health_view"),
-    path("switch_theme/", views.switch_theme_view, name="switch_theme_view"),
 
     # path("test_view/", views.test_view, name="test_view"),
 
@@ -20,8 +19,22 @@ urlpatterns = [
 
     # path("user/", views.user, name="user"), 
     re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/$", views.user_profile, name="user_profile"),
-    # re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/edit/$", views.user_edit_profile, name="user_edit_profile"),
-    # re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/edit/done/$", views.user_edit_profile_done, name="user_edit_profile_done"),
+    re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/follow/$", views.follow_view, name="follow_view"),
+    re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/remove_follower/$", views.remove_follower_view, name="remove_follower_view"),
+    re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/followers/$", views.follow_list_view, {"followers": True}, name="followers_view"),
+    re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/following/$", views.follow_list_view, {"followers": False}, name="following_view"),
+    re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/achievements/$", views.achievements_view, name="achievements_view"),
+    re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/achievements/(?P<code>[a-z0-9_]+)/$", views.achievement_view, name="achievement_view"),
+    re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/stats/$", views.stats_view, name="stats_view"),
+    path("feed/", views.feed_view, name="feed_view"),
+    path("feed/clap/", views.clap_view, name="clap_view"),
+    path("challenge/<int:game_id>/", views.challenge_view, name="challenge_view"),
+    path("challenge/<int:game_id>/results/", views.challenge_board_view, name="challenge_board_view"),
+    path("daily/archive/", views.daily_archive_view, name="daily_archive_view"),
+    re_path(r"^daily/(?P<day>\d{4}-\d{2}-\d{2})/$", views.past_daily_view, name="past_daily_view"),
+    path("account/edit/", views.edit_profile_view, name="edit_profile_view"),
+    path("account/avatar/", views.avatar_view, name="avatar_view"),
+    path("account/avatar/preview/", views.avatar_preview_view, name="avatar_preview_view"),
 
     path("signup/", views.signup_view, name="signup_view"),
     path("signup/done/", views.signup_done_view, name="signup_done_view"),
@@ -30,10 +43,6 @@ urlpatterns = [
     path("login/done/", views.login_done_view, name="login_done_view"),
 
     path("logout/", views.logout_view, name="logout_view"),
-
-    # most likely no need since user can change password from edit profile
-    # path('password_change/', auth_views.PasswordChangeView.as_view(), name='password_change'),
-    # path('password_change/done/', auth_views.PasswordChangeDoneView.as_view(), name='password_change_done'),
 
     # request a password change
     path('password_reset/', views.password_reset_view, name='password_reset_view'),

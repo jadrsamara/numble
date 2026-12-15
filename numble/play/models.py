@@ -6,6 +6,17 @@ from secrets import token_urlsafe
 import newrelic.agent
 
 
+GAME_MODES = {
+    "easy": "Easy Game Mode",
+    "medium": "Medium Game Mode",
+    "hard": "Hard Game Mode",
+    "daily": "Daily Numble",
+    "blind": "Blind Game Mode",
+    "2d": "2 Dimensional Game Mode",
+    "past": "Past Daily",  # a past day's daily, replayed for fun
+}
+
+
 class GameManager(models.Manager):
 
     @newrelic.agent.function_trace()
@@ -49,18 +60,7 @@ class Game(models.Model):
     expire_time = models.TimeField()
     expire_date = models.DateField()
     number_of_tries = models.IntegerField(default=0)
-    game_mode = models.CharField( 
-        max_length = 6,
-        choices = 
-        {
-            "easy": "Easy Game Mode",
-            "medium": "Medium Game Mode",
-            "hard": "Hard Game Mode",
-            "daily": "Daily Numble",
-            "blind": "Blind Game Mode",
-            "2d": "2 Dimensional Game Mode"
-        },
-    )
+    game_mode = models.CharField(max_length=6, choices=GAME_MODES)
     game_completed = models.BooleanField(default=False)
     number = models.CharField(max_length=10)
     number2 = models.CharField(max_length=10, null=True)
@@ -99,17 +99,7 @@ class LeaderboardManager(models.Manager):
 
 class Leaderboard(models.Model):
     rank = models.IntegerField()
-    game_mode = game_mode = models.CharField( 
-        max_length = 6,
-        choices = 
-        {
-            "easy": "Easy Game Mode",
-            "medium": "Medium Game Mode",
-            "hard": "Hard Game Mode",
-            "daily": "Daily Numble",
-            "ubest": "User's Best Game"
-        },
-    )
+    game_mode = models.CharField(max_length=6, choices=GAME_MODES)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -164,6 +154,89 @@ class Streak(models.Model):
     def delete(self, *args, **kwargs):
         # Trace the delete method (DELETE in the DB)
         super().delete(*args, **kwargs)
+
+
+class Achievement(models.Model):
+    """A badge a player has earned; what the codes and tiers mean is in achievements.py."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    code = models.CharField(max_length=30)
+    tier = models.CharField(max_length=10)
+    game = models.ForeignKey(Game, on_delete=models.SET_NULL, null=True)  # the game that earned it
+    earned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "code", "tier"], name="one_badge_per_tier")]
+
+
+class Avatar(models.Model):
+    """A player's avatar: the chosen part per slot; the parts are in avatars.py."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="avatar")
+    parts = models.JSONField(default=dict)
+
+
+class Follow(models.Model):
+    """`follower` follows `following`; two players who follow each other are friends."""
+    follower = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="following_set")
+    following = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="follower_set")
+    created_at = models.DateTimeField(auto_now_add=True)
+    seen = models.BooleanField(default=False)  # has `following` seen this new follower yet
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["follower", "following"], name="follow_once")]
+
+
+class Challenge(models.Model):
+    """`game` replays `original`'s puzzle through a challenge link. Just for fun: it counts for nothing."""
+    original = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="challenges")
+    game = models.OneToOneField(Game, on_delete=models.CASCADE, related_name="challenge")
+
+
+class PastDaily(models.Model):
+    """`game` replays the daily of `day` (mode "past"). Just for fun: it counts for nothing."""
+    game = models.OneToOneField(Game, on_delete=models.CASCADE, related_name="past_daily")
+    day = models.DateField()
+
+
+class Reaction(models.Model):
+    """`user`'s emoji on a feed item (a finished game or an earned badge): one each, from EMOJIS."""
+    EMOJIS = ["👏", "🔥", "🤯", "😂", "❤️"]
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    game = models.ForeignKey(Game, on_delete=models.CASCADE, null=True)
+    achievement = models.ForeignKey(Achievement, on_delete=models.CASCADE, null=True)
+    emoji = models.CharField(max_length=8, default="👏")
+    seen = models.BooleanField(default=False)  # has the item's player seen it yet
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "game"], condition=models.Q(game__isnull=False), name="clap_game_once"),
+            models.UniqueConstraint(fields=["user", "achievement"], condition=models.Q(achievement__isnull=False), name="clap_badge_once"),
+        ]
+
+
+def counted_games():
+    """Games that count for streaks, leaderboards, badges and stats: not past dailies or challenges."""
+    return Game.objects.exclude(game_mode="past").filter(challenge__isnull=True)
+
+
+def new_reactions(user):
+    """Reactions on `user`'s games and badges that they haven't seen in the feed yet."""
+    return Reaction.objects.filter(models.Q(game__user=user) | models.Q(achievement__user=user), seen=False).exclude(user=user)
+
+
+def friend_ids(user):
+    """Ids of the players `user` follows who follow back."""
+    following = Follow.objects.filter(follower=user).values_list("following_id", flat=True)
+    return set(Follow.objects.filter(following=user, follower_id__in=following).values_list("follower_id", flat=True))
+
+
+def current_streak(user):
+    """A streak's date is the day it must be extended by; once that day has passed it is 0."""
+    streak = Streak.objects.filter(user=user).first()
+    return streak.streak if streak and streak.date >= timezone.now().date() else 0
+
+
+def dailies_won(user):
+    return Game.objects.filter(user=user, game_mode='daily', game_won=True).count()
 
 
 class ResetPasswordManager(models.Manager):
