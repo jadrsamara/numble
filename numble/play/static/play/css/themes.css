@@ -144,6 +144,7 @@ html[data-skin=birthday] .btn_:not(.row-item)::after { content: "🎈"; position
 
 /* ---------------- header edges, hangers, particles, corner, footer scene ---------------- */
 nav.header-bg { position: relative; }
+html[data-theme] main { padding-top: 22px; }   /* room for the lights, snow, bunting... under the header */
 .th-edge { position: relative; height: 18px; margin-bottom: -18px; z-index: 25; pointer-events: none; overflow-x: clip; }
 .th-edge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .th-edge-snow { height: 12px; margin-bottom: -12px; background: var(--th-snow) repeat-x 0 0 / 90px 12px; transform: scaleY(-1); filter: drop-shadow(0 -2px 2px rgba(60,100,140,.25)); }
@@ -235,7 +236,7 @@ html[data-edge=drip] .card-img-overlay::before { content: ""; position: absolute
 .th-mini .th-join { display: inline-block; margin-top: .2rem; padding: .25rem .7rem; border-radius: 1rem; background: var(--c-accent); color: var(--c-accent-text); font-weight: 700; }
 .th-tab { display: none; }
 @media (max-width: 1750px) {   /* no free space beside the page: a tab instead */
-  .th-side { right: 0; top: 202px; width: auto; justify-items: end; }
+  .th-side { right: 0; top: 224px; width: auto; justify-items: end; }
   .th-side:not(.open) .th-mini { display: none; }
   .th-side.open .th-mini { width: 230px; margin-right: 10px; }
   .th-tab { display: flex; align-items: center; gap: .3rem; padding: .3rem .55rem .3rem .45rem; border-radius: 1.2rem 0 0 1.2rem; background: var(--c-hdr); color: var(--c-text); font-size: .78rem; font-weight: 700; box-shadow: -2px 3px 10px rgba(0,0,0,.2); cursor: pointer; }
