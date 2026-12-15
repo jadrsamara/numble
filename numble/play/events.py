@@ -12,6 +12,7 @@ import functools
 import logging
 
 from convertdate import hebrew
+from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
 from hijridate import Gregorian, Hijri
@@ -178,14 +179,15 @@ def award(user, game):
         return []
     try:
         new = []
-        for event in current():
-            code = "ev_" + event["key"]
-            if event["phase"] != "during" or Achievement.objects.filter(user=user, code=code, tier=event["year"]).exists():
-                continue
-            have, need = progress(user, event)
-            if have >= need:
-                Achievement.objects.get_or_create(user=user, code=code, tier=event["year"], defaults={"game": game})
-                new.append(badge(code, event["year"]))
+        with transaction.atomic():  # a database error here must not undo the game being saved around it
+            for event in current():
+                if event["phase"] != "during" or earned(user, event):
+                    continue
+                have, need = progress(user, event)
+                if have >= need:
+                    code = "ev_" + event["key"]
+                    Achievement.objects.get_or_create(user=user, code=code, tier=event["year"], defaults={"game": game})
+                    new.append(badge(code, event["year"]))
         return new
     except Exception:
         logger.exception("events: award failed")

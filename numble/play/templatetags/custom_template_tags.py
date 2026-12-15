@@ -1,7 +1,7 @@
 from django import template
 import newrelic.agent
 
-from .. models import Follow, Game, current_streak, dailies_won, new_reactions
+from .. models import Follow, counted_games, current_streak, dailies_won, new_reactions
 from .. import avatars, badge_art, events
 
 register = template.Library()
@@ -143,8 +143,8 @@ def get_user_streaks(games, game_mode):
 
         users_dict[user] = dailies_won(user) if game_mode == 'daily' else current_streak(user)
 
-        total_games = Game.objects.filter(user=user, game_completed=True).count()
-        total_games_won = Game.objects.filter(user=user, game_completed=True, game_won=True).count()
+        total_games = counted_games().filter(user=user, game_completed=True).count()
+        total_games_won = counted_games().filter(user=user, game_completed=True, game_won=True).count()
         users_wl_raation_dict[user] = f'{(total_games_won/total_games)*100:.2f}'.rstrip('0').rstrip('.')
     
     return (users_dict, users_wl_raation_dict)

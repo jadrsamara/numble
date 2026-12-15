@@ -215,10 +215,10 @@ def award(user, game):
                 [Achievement(user=user, code=code, tier=tier, game_id=found[(code, tier)]) for code, tier in new],
                 ignore_conflicts=True)
             new = badges([key for key in new if found[key] == game.pk], best_only=False)
-        return new + events.award(user, game)
     except Exception:
         logger.exception("achievements: award failed")
-        return []
+        new = []
+    return new + events.award(user, game)
 
 
 def badge(code, tier):

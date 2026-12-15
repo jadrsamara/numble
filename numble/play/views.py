@@ -705,8 +705,8 @@ def daily_archive_view(request):
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def past_daily_view(request, day):
-    day = datetime.date.fromisoformat(day)
-    if day not in archive_days():
+    day = next((d for d in archive_days() if d.isoformat() == day), None)
+    if day is None:
         return HttpResponseNotFound()
     past = PastDaily.objects.filter(game__user=request.user, day=day).select_related("game").first()
     if past:
@@ -1047,8 +1047,8 @@ def user_profile(request, username):
     if profile_initials == '':
         profile_initials = profile_user.username[0]
 
-    total_games = Game.objects.filter(user=profile_user, game_completed=True).count()
-    games_won = Game.objects.filter(user=profile_user, game_completed=True, game_won=True).count()
+    total_games = counted_games().filter(user=profile_user, game_completed=True).count()
+    games_won = counted_games().filter(user=profile_user, game_completed=True, game_won=True).count()
     games_lost = total_games - games_won
 
     is_history_empty = len(game_history) == 0

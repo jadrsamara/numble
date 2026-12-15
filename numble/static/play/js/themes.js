@@ -219,7 +219,7 @@ function sideCard(ts) {
   if (!ts[0].cards) return;
   const minis = ts.map(t => {
     const p = pal(t), vars = `--c-hdr:${p.hdr};--c-text:${p.hdrText};--c-accent:${p.accent};--c-accent-text:${p.accentText};--c-pat:${p.pat}`.replace(/"/g, "&quot;");
-    const [d, h, m] = countdown(t), title = t.phase === "before" ? `${t.name} in ${d} day${d === 1 ? "" : "s"}` : location.pathname === "/" ? t.greet : t.name;
+    const [d, h, m] = countdown(t), title = t.phase === "before" ? `${t.name} ${d ? `in ${d} day${d === 1 ? "" : "s"}` : "tomorrow"}` : location.pathname === "/" ? t.greet : t.name;
     const body = t.phase === "before" ? `<div class="th-cd" data-start="${t.start}"><span><b>${d}</b>days</span><span><b>${h}</b>hrs</span><span><b>${m}</b>min</span></div><div class="th-meta"><span>Challenge opens</span><span>${t.starts}</span></div>`
                : t.guest ? `<a class="th-join" href="${t.signup}">Sign up to join</a>`
                : t.earned ? `<div class="th-done">✓ Unlocked! It's yours to keep</div>`

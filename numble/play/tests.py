@@ -1496,12 +1496,14 @@ class PastDailyTests(TestCase):
         self.assertFalse(Streak.objects.filter(user=user).exists())
         self.assertFalse(Achievement.objects.filter(user=user).exists())
         self.assertNotContains(self.client.get("/user/player1/stats/"), ">past<")
+        self.assertEqual(self.client.get("/user/player1/").context["player_stats"]["games_played"], 0)
 
     def test_only_the_last_30_days(self):
         today = timezone.now().date()
         self.assertEqual(self.client.get(f"/daily/{today}/").status_code, 404)
         self.assertEqual(self.client.get(f"/daily/{today - datetime.timedelta(days=31)}/").status_code, 404)
         self.assertTrue(Client().get("/daily/archive/")["Location"].startswith("/login/"))
+        self.assertEqual(self.client.get("/daily/2026-99-99/").status_code, 404)
 
 
 class ClapTests(TestCase):
@@ -1662,6 +1664,18 @@ class EventChallengeTests(TestCase):
         for page in (f"/user/player1/", "/feed/", "/user/player1/achievements/"):
             self.assertEqual(self.client.get(page).status_code, 200, page)
         self.assertRedirects(self.client.get("/user/player1/achievements/ev_christmas/"), "/user/player1/achievements/")
+
+    def test_a_database_error_in_the_award_keeps_the_win(self):
+        def broken(user, event):
+            Achievement.objects.create(user=user, code=None, tier="x")
+
+        with mock.patch.object(events, "current", return_value=running("christmas")), mock.patch.object(events, "progress", broken), \
+                mock.patch.object(events, "won", return_value=[]), self.assertLogs("django", "ERROR"):
+            game = start_game(self.client, "easy")
+            self.assertEqual(win(self.client, game).status_code, 200)
+        game.refresh_from_db()
+        self.assertTrue(game.game_won)
+        self.assertEqual(Streak.objects.get(user=self.user).streak, 1)
 
     def test_progress_line_after_a_win_and_nothing_once_it_ended(self):
         with mock.patch.object(events, "current", return_value=running("winter")):
