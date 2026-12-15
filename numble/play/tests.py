@@ -17,7 +17,8 @@ from django.test import Client, TestCase
 from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
-from .models import Game, Leaderboard, ResetPassword, Streak
+from . import achievements
+from .models import Achievement, Game, Leaderboard, ResetPassword, Streak
 
 PASSWORD = "S3cret-Pa55word!"
 MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
@@ -463,6 +464,193 @@ class EditProfileTests(TestCase):
         self.edit(firstname="New", current_password=PASSWORD, new_password="brand-new-pass")
         self.assertEqual(Game.objects.filter(user=self.user, game_won=True).count(), 1)
         self.assertEqual(Streak.objects.get(user=self.user).streak, 1)
+
+
+def past_game(user, mode="easy", won=True, tries=5, seconds=120, day=0):
+    """A finished game `day` days ago (0 = today)."""
+    date = timezone.now().date() - datetime.timedelta(days=day)
+    game = Game.objects.create_game(user=user, game_mode=mode, number="1234", expire_duration=15)
+    Game.objects.filter(pk=game.pk).update(date=date, game_completed=True, game_won=won, number_of_tries=tries,
+                                           duration=datetime.timedelta(seconds=seconds))
+    return game
+
+
+class AchievementTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+        self.user = User.objects.get(username="player1")
+
+    def earned(self, user=None):
+        return set(achievements.evaluate(user or self.user)[0])
+
+    def stats(self):
+        return achievements.evaluate(self.user)[1]
+
+    def test_families_are_well_formed(self):
+        codes = [f[0] for f in achievements.FAMILIES]
+        self.assertEqual(len(codes), len(set(codes)))
+        for code, icon, name, what, thresholds in achievements.FAMILIES:
+            with self.subTest(code=code):
+                self.assertEqual(len(thresholds), 4)
+                values = [t for t in thresholds if t is not None]
+                self.assertTrue(values)
+                order = sorted(values, reverse=code in achievements.LOWER_IS_BETTER)
+                self.assertEqual(values, order)  # higher tiers are harder
+                self.assertLessEqual(len(code), 30)
+        tiers = [t for f in achievements.FAMILIES for t in f[4] if t is not None]
+        easy = sum(f[4][0] is not None and f[4][0] <= 3 and f[0] not in achievements.LOWER_IS_BETTER for f in achievements.FAMILIES)
+        very_hard = sum(t is not None for f in achievements.FAMILIES for t in f[4][2:])
+        self.assertGreater(very_hard, easy * 3)  # most badges are hard
+        self.assertGreater(len(tiers), 80)
+
+    def test_counts(self):
+        past_game(self.user, "hard", tries=3, seconds=50)
+        past_game(self.user, "blind", tries=6, seconds=25)
+        past_game(self.user, "2d", tries=4, seconds=200)
+        past_game(self.user, "easy", tries=1, seconds=10)
+        past_game(self.user, "medium", won=False, tries=7)
+        s = self.stats()
+        expected = dict(veteran=5, wins=4, hard_wins=1, blind_wins=1, wins_2d=1, medium_wins=0, lucky=1,
+                        sharpshooter=2, hard_precision=1, blind_instinct=1, vision_2d=1, quick=3, lightning=2,
+                        hard_fast=1, flawless=1, all_rounder=0, regular=1, marathon=4)
+        for key, value in expected.items():
+            with self.subTest(stat=key):
+                self.assertEqual(s[key], value)
+
+    def test_all_rounder_needs_every_mode(self):
+        for mode in MODES[:-1]:
+            past_game(self.user, mode)
+        self.assertEqual(self.stats()["all_rounder"], 0)
+        past_game(self.user, "2d")
+        self.assertEqual(self.stats()["all_rounder"], 1)
+        self.assertIn(("all_rounder", "bronze"), self.earned())
+
+    def test_unbeaten_resets_on_a_loss_but_keeps_the_best(self):
+        for won in [True, True, True, False, True]:
+            past_game(self.user, won=won)
+        self.assertEqual(self.stats()["unbeaten"], 3)
+
+    def test_day_runs(self):
+        for day in [10, 9, 8, 5, 4, 4, 0]:  # 3 days in a row, a gap, 2 days (two wins on one), a gap, today
+            past_game(self.user, "daily", day=day)
+        s = self.stats()
+        self.assertEqual(s["on_fire"], 3)
+        self.assertEqual(s["daily_run"], 3)
+        self.assertEqual(s["dailies"], 7)
+        self.assertEqual(s["regular"], 6)
+        self.assertIn(("on_fire", "bronze"), self.earned())
+
+    def test_losses_do_not_count_for_win_runs(self):
+        past_game(self.user, day=2)
+        past_game(self.user, won=False, day=1)
+        past_game(self.user, day=0)
+        self.assertEqual(self.stats()["on_fire"], 1)
+
+    def test_games_without_a_duration_are_not_fast(self):
+        game = past_game(self.user, seconds=5)
+        Game.objects.filter(pk=game.pk).update(duration=None)
+        self.assertEqual(self.stats()["lightning"], 0)
+
+    def test_badge_is_credited_to_the_game_that_crossed_the_threshold(self):
+        games = [past_game(self.user, day=1) for _ in range(25)]
+        found, _ = achievements.evaluate(self.user)
+        self.assertEqual(found[("wins", "bronze")], games[0].pk)
+        self.assertEqual(found[("marathon", "bronze")], games[24].pk)
+
+    def test_past_games_count_without_saving_anything(self):
+        for _ in range(100):
+            past_game(self.user)
+        self.assertIn(("wins", "silver"), self.earned())
+        page = self.client.get("/user/player1/")
+        self.assertContains(page, "Winner")
+        self.assertFalse(Achievement.objects.exists())  # viewing a profile writes nothing
+
+    def test_profile_shows_best_tier_per_family_hardest_first(self):
+        for _ in range(100):
+            past_game(self.user, seconds=20, tries=3)
+        shown = [(b["code"], b["tier"]) for b in self.client.get("/user/player1/").context["badges"]]
+        self.assertEqual(len(shown), len({code for code, _ in shown}))
+        tier_order = [achievements.TIERS.index(t) for _, t in shown]
+        self.assertEqual(tier_order, sorted(tier_order, reverse=True))
+        self.assertIn(("lightning", "silver"), shown)
+        self.assertNotIn(("lightning", "bronze"), shown)
+
+    def test_progress_only_on_own_profile(self):
+        past_game(self.user)
+        own = self.client.get("/user/player1/")
+        self.assertContains(own, "All achievements and your progress")
+        self.assertContains(own, "1 / 100")  # Winner: 1 win, silver at 100
+        logged_in_client("other")
+        self.assertNotContains(self.client.get("/user/other/"), "All achievements and your progress")
+        self.assertContains(self.client.get("/user/other/"), "No achievements yet")
+
+    def test_win_shows_toast_and_saves_badges(self):
+        response = win(self.client, start_game(self.client, "easy"))
+        self.assertContains(response, "New achievement")
+        self.assertContains(response, "Winner")
+        self.assertTrue(Achievement.objects.filter(user=self.user, code="wins", tier="bronze").exists())
+        second = win(self.client, start_game(self.client, "easy"))
+        self.assertNotContains(second, "Winner (bronze)")
+
+    def test_toast_only_for_badges_this_game_earned(self):
+        for _ in range(9):
+            past_game(self.user, day=3)  # Winner bronze was earned days ago, never saved
+        response = win(self.client, start_game(self.client, "easy"))  # 10th win, but the first today
+        self.assertNotContains(response, "Winner (bronze)")
+        self.assertNotContains(response, "Marathon")
+        self.assertTrue(Achievement.objects.filter(code="wins", tier="bronze").exists())  # saved now, quietly
+
+    def test_loss_can_earn_a_badge(self):
+        for _ in range(49):
+            past_game(self.user, won=False)
+        game = start_game(self.client, "easy")
+        response = self.client.post(f"/games/easy/{game.pk}/forfeit/")
+        self.assertContains(response, "Veteran")
+
+    def test_leaderboard_badge_stays_after_losing_the_spot(self):
+        win(self.client, start_game(self.client, "easy"))  # #1 on an empty board
+        self.assertIn(("podium", "gold"), self.earned())
+        Leaderboard.objects.all().delete()
+        self.assertIn(("podium", "gold"), self.earned())
+        shown = [(b["code"], b["tier"]) for b in self.client.get("/user/player1/").context["badges"]]
+        self.assertEqual(shown[:2], [("lucky", "gold"), ("podium", "gold")])  # gold first, in list order
+
+    def test_board_collector(self):
+        for mode in ["easy", "medium"]:
+            win(self.client, start_game(self.client, mode))
+        self.assertIn(("collector", "silver"), self.earned())
+        self.assertNotIn(("collector", "gold"), self.earned())
+
+    def test_guests_collect_no_badges(self):
+        win(Client(), start_game(Client(), "easy"))
+        guest = Client()
+        response = win(guest, start_game(guest, "easy"))
+        self.assertNotContains(response, "New achievement")
+        self.assertFalse(Achievement.objects.exists())
+        self.assertContains(self.client.get("/user/Anonymous/"), "No achievements yet")
+
+    def test_an_achievements_error_never_breaks_the_game(self):
+        game = start_game(self.client, "easy")
+        with mock.patch("play.achievements.evaluate", side_effect=RuntimeError("boom")), \
+                self.assertLogs("django", level="ERROR"):
+            response = win(self.client, game)
+        self.assertEqual(response.status_code, 200)
+        game.refresh_from_db()
+        self.assertTrue(game.game_won)
+        self.assertTrue(Leaderboard.objects.filter(game=game).exists())
+        self.assertFalse(Achievement.objects.exists())
+
+    def test_resent_winning_guess_does_not_award_twice(self):
+        game = start_game(self.client, "easy")
+        win(self.client, game)
+        again = win(self.client, game)
+        self.assertNotContains(again, "New achievement")
+        self.assertEqual(Achievement.objects.filter(code="wins", tier="bronze").count(), 1)
+
+    def test_deleting_a_game_keeps_the_badge(self):
+        win(self.client, start_game(self.client, "easy"))
+        Game.objects.all().delete()
+        self.assertTrue(Achievement.objects.filter(code="wins").exists())
 
 
 class Reveal2DTests(TestCase):

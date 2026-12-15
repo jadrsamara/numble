@@ -155,6 +155,18 @@ class Streak(models.Model):
         super().delete(*args, **kwargs)
 
 
+class Achievement(models.Model):
+    """A badge a player has earned; what the codes and tiers mean is in achievements.py."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    code = models.CharField(max_length=30)
+    tier = models.CharField(max_length=10)
+    game = models.ForeignKey(Game, on_delete=models.SET_NULL, null=True)  # the game that earned it
+    earned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "code", "tier"], name="one_badge_per_tier")]
+
+
 def current_streak(user):
     """A streak's date is the day it must be extended by; once that day has passed it is 0."""
     streak = Streak.objects.filter(user=user).first()
