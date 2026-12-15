@@ -1622,6 +1622,7 @@ class EventCalendarTests(TestCase):
         self.assertEqual(keys(D(2026, 12, 15)), [("christmas", "before")])  # a major holiday: countdown
         self.assertEqual(keys(D(2026, 10, 5)), [("autumn", "during")])  # a season: its first two weeks only
         self.assertEqual(keys(D(2026, 10, 6)), [])
+        self.assertEqual(keys(D(2027, 11, 23)), [("fibonacci", "during")])
         self.assertEqual(keys(D(2027, 2, 13))[:2], [("valentine", "during"), ("ramadan", "during")])  # the shorter one first
         self.assertEqual(keys(D(2027, 3, 12)), [("eidfitr", "after")])  # Easter and Ramadan: no countdown, no week after
         self.assertEqual(keys(D(2027, 3, 27)), [("easter", "during"), ("spring", "during")])  # holidays before seasons

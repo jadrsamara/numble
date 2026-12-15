@@ -623,7 +623,7 @@ PARTS["background"].update({
     "ev_digits": ("Glowing digits", '<rect width="64" height="64" fill="#0d1b2a"/><g font-family="monospace" font-weight="bold" text-anchor="middle">' + "".join(
         f'<text x="{x}" y="{y}" font-size="{s}" fill="#55acee" opacity="{o}">{d}</text>'
         for x, y, s, o, d in [(8, 12, 9, .9, 1), (24, 8, 6, .5, 2), (42, 13, 8, .8, 3), (57, 7, 6, .5, 4), (6, 30, 6, .5, 5),
-                              (58, 28, 9, .9, 6), (10, 48, 8, .8, 7), (55, 48, 7, .6, 8), (30, 4, 5, .4, 9), (50, 60, 6, .5, 0), (14, 62, 6, .5, 3)]) + "</g>", ev("numbers")),
+                              (58, 28, 9, .9, 6), (10, 48, 8, .8, 7), (55, 48, 7, .6, 8), (30, 4, 5, .4, 9), (50, 60, 6, .5, 0), (14, 62, 6, .5, 3)]) + "</g>", ev("fibonacci")),
 })
 
 COLOR_SLOTS = {"background", "skin", "hair_color", "eye_color", "top_color"}

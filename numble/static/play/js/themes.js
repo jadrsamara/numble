@@ -95,8 +95,8 @@ const T = {
              scene: "🎁🎄⛄🎄🎁", card: "frost", mark: "🎄", logo: "snow", dk: {hdr: "#7d1822", snow: "#dcecf8", link: "#9fd3f0", dkBg: "radial-gradient(120% 70% at 50% 0%, #1c3348, #0f1720 75%)", dkBase: "#14202c", dkCard: "#1b2b3a"}},
   birthday: {greet: "Happy birthday, Numble!", accent: "#3a9bdc", hdr: "#fff4cc", hdrText: "#5a4500", base: "#fffdf5", bg: "linear-gradient(#fffdf5,#eef7ff)", p: "🎈", po: .12,
              tiles: ["#3a9bdc","#ffd166","#5fd3a8","#ff8a65"], m: ["#fff4cc","#d8ecfb","#d5f5e8"], fx: "🎈", edge: "bunting", flags: ["#3a9bdc","#ffd166","#5fd3a8","#ff8a65"], hang: "🎈", hangBob: true, parts: ["🎊", "fall", 8], corner: "🎂", scene: "🎁🎂🎁", card: "stitch", mark: "🎂"},
-  numbers:  {greet: "Happy Number Day!", accent: "#2f80c4", hdr: "#f1f1f1", hdrText: "#222", base: "#fff", bg: "#fff", p: "", tiles: ["#2ecc71","#e67e22","gray","#2ecc71"],
-             m: ["#fff3a8","#ffcf8a","#ffb0a0"], fx: "🔢", edge: "ruler", parts: ["1 2 3 4 5 6 7 8 9", "float", 9], corner: "🔢", scene: "", card: "", mark: "#"},
+  fibonacci:{greet: "Happy Fibonacci Day!", accent: "#2f80c4", hdr: "#f1f1f1", hdrText: "#222", base: "#fff", bg: "#fff", p: "", tiles: ["#2ecc71","#e67e22","gray","#2ecc71"],
+             m: ["#fff3a8","#ffcf8a","#ffb0a0"], fx: "🔢", edge: "ruler", parts: ["1 1 2 3 5 8 13 21", "float", 9], corner: "🌀", scene: "", card: "", mark: "🌀"},
 };
 
 const html = document.documentElement, mix = (a, p, b) => `color-mix(in srgb, ${a} ${p}%, ${b})`;

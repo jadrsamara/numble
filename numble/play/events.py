@@ -44,7 +44,7 @@ EVENTS = {
     "hanukkah": ("Hanukkah", "🪙", "#1f5fbf", ("win_days", 8, "Win on all 8 days"), ("Gold coin", "neck", "ev_coin"), "Eight Nights"),
     "christmas": ("Christmas", "🎄", "#2f8f4e", ("wins", 5, "Win 5 games"), ("Santa hat", "hat", "ev_santa"), "Ho Ho Ho"),
     "birthday": ("Numble's birthday", "🎂", "#3a9bdc", ("modes", ALL_MODES, "Win every mode once"), ("Birthday-cake hat", "hat", "ev_cake"), "Party Guest"),
-    "numbers": ("Number Day", "🔢", "#55acee", ("tries_exact", 1, "Win in exactly 3 tries"), ("Glowing digits", "background", "ev_digits"), "Number Days"),
+    "fibonacci": ("Fibonacci Day", "🌀", "#55acee", ("tries_exact", 1, "Win in exactly 3 tries"), ("Glowing digits", "background", "ev_digits"), "Golden Ratio"),
 }
 # holidays show first when one runs during a season
 SEASONS = {"winter", "spring", "summer", "autumn"}
@@ -100,9 +100,8 @@ def periods(year):
            ("newyear", d(year - 1, 12, 31), d(year, 1, 3)), ("lunar", *days(LunarDate(year, 1, 1).to_solar_date(), 7)),
            ("valentine", d(year, 2, 12), d(year, 2, 14)), ("pi", d(year, 3, 14), d(year, 3, 14)),
            ("fools", d(year, 4, 1), d(year, 4, 1)), ("earth", d(year, 4, 22), d(year, 4, 22)),
-           ("halloween", d(year, 10, 29), d(year, 10, 31)), ("christmas", d(year, 12, 24), d(year + 1, 1, 7)),
+           ("halloween", d(year, 10, 29), d(year, 10, 31)), ("fibonacci", d(year, 11, 23), d(year, 11, 23)), ("christmas", d(year, 12, 24), d(year + 1, 1, 7)),
            ("hanukkah", *days(d(*hebrew.to_gregorian(year + 3761, 9, 25)), 8))]
-    out += [("numbers", d(year, m, m), d(year, m, m)) for m in range(2, 13)]
     west, east = easter(year), easter(year, orthodox=True)  # Good Friday to Easter Monday; one span if a week or less apart
     out += [("easter", west - 2 * DAY, east + DAY)] if east - west <= 7 * DAY else [
         ("easter", west - 2 * DAY, west + DAY), ("easter", east - 2 * DAY, east + DAY)]
