@@ -1,5 +1,5 @@
 from django.shortcuts import render, get_object_or_404
-from django.http import HttpResponse, HttpResponseRedirect, HttpResponseNotFound, HttpResponseServerError, HttpResponseForbidden, HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseRedirect, HttpResponseNotFound, HttpResponseForbidden, HttpResponseBadRequest
 from django.urls import reverse
 from django.contrib.auth.models import User
 from django.views.decorators.http import require_http_methods
@@ -53,6 +53,7 @@ GAME_TRIES_LIMIT = {
     '2d': 7,
 }
 GAME_TIMEOUT = 15
+LEADERBOARD_SIZE = 20
 game_modes = ['easy', 'medium', 'hard', 'daily', 'blind', '2d']
 
 
@@ -268,16 +269,18 @@ def login_view(request):
 def login_done_view(request):
     next_page = safe_redirect_target(request, request.GET.get('next'), reverse(base_reverse))
     
-    username = request.POST["username"]
-    password = request.POST["password"]
+    username = request.POST.get("username", "")
+    password = request.POST.get("password", "")
 
-    user_username = authenticate(username=username, password=password)
-    user_email = authenticate(email=username, password=password)
+    user = authenticate(username=username, password=password)
+    if user is None:
+        # also accept the account's email address (any letter case)
+        by_email = User.objects.filter(email__iexact=username).first() if username else None
+        if by_email is not None:
+            user = authenticate(username=by_email.username, password=password)
 
-    if user_username is not None:
-        login(request, user_username)
-    elif user_email is not None:
-        login(request, user_email)
+    if user is not None:
+        login(request, user)
     else:
         template_name = "play/regestration/login.html"
         return render(
@@ -395,6 +398,10 @@ def game_view(request, game_mode):
     if game_mode == 'daily' and not request.user.is_anonymous:
         game = Game.objects.filter(user=user, date=timezone.now().date(), game_mode=game_mode).first()
 
+    # an unfinished game whose time ran out is lost; start a fresh one (one daily per day stays)
+    if game is not None and time_out_if_expired(game, request) and game_mode != 'daily':
+        game = None
+
     if game_mode == '2d' and game == None:
 
         number1 = get_a_new_game_number(game_mode, request)
@@ -418,30 +425,30 @@ def game_view(request, game_mode):
             expire_duration = GAME_TIMEOUT,
         )
 
-    game_id = game.pk
-
-    if type(game.expire_time) == datetime.datetime:
-        expire_time = game.expire_time.time()
-    else:
-        expire_time = game.expire_time
-
-    expire_time = datetime.datetime.combine(date=game.expire_date, time=expire_time, tzinfo=datetime.timezone.utc)
-    if expire_time < timezone.now() and not game.game_completed:
-        game.game_completed = True
-        game.finish_time = timezone.now()
-        game.duration = expire_time - datetime.datetime.combine(date=game.date, time=game.start_time, tzinfo=datetime.timezone.utc)
-        game.lose_reason = 'Timed out'
-        game.game_won = False
-    
-        game.save()
-
-        logger_message = f'{game.game_mode} game lost'
-        request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
-
-        # return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode":game_mode, "game_id":game_id}))
+    return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode":game_mode, "game_id":game.pk}))
 
 
-    return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode":game_mode, "game_id":game_id}))
+def utc_datetime(date, time):
+    return datetime.datetime.combine(date=date, time=time, tzinfo=datetime.timezone.utc)
+
+
+@newrelic.agent.function_trace()
+def time_out_if_expired(game, request):
+    """Mark an unfinished game as lost once its time is up. Returns True if it timed out now."""
+    expire_time = utc_datetime(game.expire_date, game.expire_time)
+    if game.game_completed or expire_time >= timezone.now():
+        return False
+
+    game.game_completed = True
+    game.finish_time = timezone.now()
+    game.duration = expire_time - utc_datetime(game.date, game.start_time)
+    game.lose_reason = 'Timed out'
+    game.game_won = False
+    game.save()
+
+    logger_message = f'{game.game_mode} game lost'
+    request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+    return True
 
 
 # @login_required(login_url='/login/')
@@ -453,21 +460,9 @@ def game_by_id_view(request, game_mode, game_id):
     if game == None:
         return HttpResponseNotFound()
         
+    time_out_if_expired(game, request)
     can_current_request_user_play = not game.game_completed and ((game.user == request.user) or ((game.user.username == 'Anonymous') and (request.user.is_anonymous)))
-    
-    expire_time = datetime.datetime.combine(date=game.expire_date, time=game.expire_time, tzinfo=datetime.timezone.utc)
-    if not game.game_completed and (expire_time < timezone.now()):
-        game.game_completed = True
-        game.finish_time = timezone.now()
-        game.duration = expire_time - datetime.datetime.combine(date=game.date, time=game.start_time, tzinfo=datetime.timezone.utc)
-        game.game_won = False
-        game.lose_reason = 'Timed out'
-        can_current_request_user_play = False
-        game.save()
 
-        logger_message = f'{game.game_mode} game lost'
-        request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
-    
     tries = []
     last_try = None
     for i in range(1, GAME_TRIES_LIMIT[game_mode] + 1):
@@ -570,58 +565,18 @@ def game_won_options(game: Game, user: User, game_mode: str, request):
     
     user_game_streak()
 
-    top_games = Leaderboard.objects.filter(game_mode=game_mode)
-
-    top_games = sorted(list(top_games), key=lambda x: x.rank, reverse=False)
-
-    if len(top_games) == 0:
-        Leaderboard.objects.create_leaderboard_item(game, user, game_mode, 1)
-        return
-
-    already_created = False
-
-    for i, leaderboard_game in enumerate(top_games):
-
-        if already_created and len(top_games) > 20 and i >= 20:
-            leaderboard_game.delete()
-            continue
-        
-        if already_created:
-            leaderboard_game.rank = F("rank") + 1
-            leaderboard_game.save()
-            continue
-
-        if game.number_of_tries < leaderboard_game.game.number_of_tries:
-            Leaderboard.objects.create_leaderboard_item(game, user, game_mode, leaderboard_game.rank)
-            leaderboard_game.rank = F("rank") + 1
-            leaderboard_game.save()
-            already_created = True
-            continue
-
-        if game.number_of_tries == leaderboard_game.game.number_of_tries and game.duration < leaderboard_game.game.duration:
-            Leaderboard.objects.create_leaderboard_item(game, user, game_mode, leaderboard_game.rank)
-            leaderboard_game.rank = F("rank") + 1
-            leaderboard_game.save()
-            already_created = True
-            continue
-
-        try:
-            top_games[i+1]
-            if game.number_of_tries < top_games[i+1].game.number_of_tries:
-                Leaderboard.objects.create_leaderboard_item(game, user, game_mode, leaderboard_game.rank + 1)
-                already_created = True
-                continue
-
-            if game.number_of_tries == top_games[i+1].game.number_of_tries and game.duration < top_games[i+1].game.duration:
-                Leaderboard.objects.create_leaderboard_item(game, user, game_mode, leaderboard_game.rank + 1)
-                already_created = True
-                continue
-        
-        except IndexError:
-            pass
-    
-    if len(top_games) < 20 and not already_created:
-        Leaderboard.objects.create_leaderboard_item(game, user, game_mode, len(top_games) + 1)
+    # top 20 by fewest tries, then fastest; on a tie the earlier entry stays ahead
+    entries = sorted(Leaderboard.objects.filter(game_mode=game_mode).select_related('game'), key=lambda e: e.rank)
+    ranked = sorted([(e.game, e) for e in entries] + [(game, None)], key=lambda pair: (pair[0].number_of_tries, pair[0].duration))
+    for rank, (_, entry) in enumerate(ranked, start=1):
+        if entry is None:
+            if rank <= LEADERBOARD_SIZE:
+                Leaderboard.objects.create_leaderboard_item(game, user, game_mode, rank)
+        elif rank > LEADERBOARD_SIZE:
+            entry.delete()
+        elif entry.rank != rank:
+            entry.rank = rank
+            entry.save(update_fields=['rank'])
 
 
 @require_http_methods(["POST"])
@@ -638,10 +593,12 @@ def game_forfeit_view(request, game_mode, game_id):
         # return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode":game_mode, "game_id":game_id}))
         return htmx_game_submit(request, game)
 
-    expire_time = datetime.datetime.combine(date=game.expire_date, time=game.expire_time, tzinfo=datetime.timezone.utc)
+    if time_out_if_expired(game, request):
+        return htmx_game_submit(request, game)
+
     game.game_completed = True
     game.finish_time = timezone.now()
-    game.duration = expire_time - datetime.datetime.combine(date=game.date, time=game.expire_time, tzinfo=datetime.timezone.utc)
+    game.duration = timezone.now() - utc_datetime(game.date, game.start_time)
     game.lose_reason = 'Game forfeited'
     game.game_won = False
 
@@ -692,6 +649,7 @@ def htmx_game_submit(request, game):
             "game_tries2": tries2,
             "game_tries_range": range(len(game.tries)),
             "game_mode_range": range(len(game.number)),
+            "game_mode_len": len(game.number),
             "game": game,
             "game_last_try": last_try,
             "game_last_try2": last_try2,
@@ -721,73 +679,41 @@ def game_submit_view(request, game_mode, game_id):
     if try_number is not None and try_number != str(game.number_of_tries + 1):
         return htmx_game_submit(request, game)
 
-    expire_time = datetime.datetime.combine(date=game.expire_date, time=game.expire_time, tzinfo=datetime.timezone.utc)
-    if expire_time < timezone.now():
-        game.game_completed = True
-        game.finish_time = timezone.now()
-        game.duration = expire_time - datetime.datetime.combine(date=game.date, time=game.expire_time, tzinfo=datetime.timezone.utc)
-        game.lose_reason = 'Timed out'
-        game.game_won = False
-    
-        game.save()
-
-        logger_message = f'{game_mode} game lost'
-        request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
-
-        # return HttpResponseRedirect(reverse("play:game_by_id_view", kwargs={"game_mode":game_mode, "game_id":game_id}))
+    if time_out_if_expired(game, request):
         return htmx_game_submit(request, game)
 
-    new_number_try = []
+    def read_digits(name, fallback=None):
+        """One digit per cell (Arabic-Indic digits count too); None if any cell isn't a single digit."""
+        digits = ''
+        for i in range(len(game.number)):
+            key = f"{name}{i}"
+            if key not in request.POST and fallback:
+                key = f"{fallback}{i}"
+            cell = request.POST.get(key, '')
+            if len(cell) != 1 or not cell.isdecimal():
+                return None
+            digits += str(int(cell))
+        return digits
 
-    for i in range(len(get_a_new_game_number(game_mode, request))):
-        cell = request.POST[f"input_cell{i}"]
-        if not 2 > len(cell) > 0:
-            return HttpResponseServerError()
-        new_number_try.append(cell)
-    
-    new_number_try = ''.join(str(x) for x in new_number_try)
+    new_number_try = read_digits("input_cell")
+    # 2D: the vertical number shares its pivot cell with the horizontal one
+    new_number2_try = read_digits("input_cell2_", fallback="input_cell") if game_mode == '2d' else ''
+    if new_number_try is None or new_number2_try is None:
+        return HttpResponseBadRequest()
 
-    number_of_tries = game.number_of_tries
-    number_of_tries += 1
-    game.number_of_tries = number_of_tries
-
-    tries = game.tries
-
-    tries[f"try{number_of_tries}"] = new_number_try
-    game.tries = tries
-
-    if_2d_check_won = True
+    game.number_of_tries += 1
+    game.tries[f"try{game.number_of_tries}"] = new_number_try
+    won = game.number == new_number_try
     if game_mode == '2d':
-        new_number2_try = []
-        for i in range(len(get_a_new_game_number(game_mode, request))):
-            try:
-                cell = request.POST[f"input_cell2_{i}"]
-            except KeyError:
-                cell = request.POST[f"input_cell{i}"]
-            if not 2 > len(cell) > 0:
-                return HttpResponseServerError()
-            new_number2_try.append(cell)
-        
-        new_number2_try = ''.join(str(x) for x in new_number2_try)
+        game.tries2[f"try{game.number_of_tries}"] = new_number2_try
+        won = won and game.number2 == new_number2_try
 
-        tries2 = game.tries2
-
-        tries2[f"try{number_of_tries}"] = new_number2_try
-        game.tries2 = tries2
-
-        if not (game.number == new_number_try and game.number2 == new_number2_try):
-            if_2d_check_won = False
-
-
-    if number_of_tries >= GAME_TRIES_LIMIT[game_mode] or (game.number == new_number_try and if_2d_check_won):
+    if game.number_of_tries >= GAME_TRIES_LIMIT[game_mode] or won:
         game.game_completed = True
         game.finish_time = timezone.now()
+        game.duration = timezone.now() - utc_datetime(game.date, game.start_time)
 
-        start_time = datetime.datetime.combine(date=game.date, time=game.start_time, tzinfo=datetime.timezone.utc)
-
-        game.duration = datetime.datetime.now(datetime.timezone.utc) - start_time
-
-        if game.number == new_number_try:
+        if won:
             game.game_won = True
             game_won_options(game, user, game_mode, request)
             logger_message = f'{game.game_mode} game won'
