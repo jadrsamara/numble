@@ -35,11 +35,17 @@
 .nb-text-silver { color: #7b8a9c; }
 .nb-text-gold { color: #d39b00; }
 .nb-text-legendary { background: linear-gradient(90deg, #a855f7, #ec4899, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.nb-text-mythic { background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .nb { flex-shrink: 0; overflow: visible; }
 .nb-gold { filter: drop-shadow(0 1px 3px rgba(180, 120, 0, .45)); }
 .nb-legendary { animation: nb-glow 2.4s ease-in-out infinite alternate; }
 @keyframes nb-glow { from { filter: drop-shadow(0 0 2px #c084fc); } to { filter: drop-shadow(0 0 8px #f472b6); } }
-@media (prefers-reduced-motion: reduce) { .nb-legendary { animation: none; filter: drop-shadow(0 0 4px #c084fc); } }
+.nb-mythic { animation: nb-aura 3s ease-in-out infinite alternate; }
+@keyframes nb-aura { from { filter: drop-shadow(0 0 4px #22d3ee); } to { filter: drop-shadow(0 0 10px #f472b6); } }
+@media (prefers-reduced-motion: reduce) {
+  .nb-legendary { animation: none; filter: drop-shadow(0 0 4px #c084fc); }
+  .nb-mythic { animation: none; filter: drop-shadow(0 0 6px #a78bfa); }
+}
 .nb-locked { filter: grayscale(1); opacity: .3; animation: none; }
 .nb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .75rem; }
 .nb-card {

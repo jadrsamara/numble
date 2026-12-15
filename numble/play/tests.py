@@ -486,12 +486,42 @@ class AchievementTests(TestCase):
     def stats(self):
         return achievements.evaluate(self.user)[1]
 
+    def test_perfect_month_needs_every_daily_of_a_calendar_month(self):
+        today = timezone.now().date()
+        last_month_end = today.replace(day=1) - datetime.timedelta(days=1)
+        first = (today - last_month_end).days  # days ago of last month's final day
+        for day in range(first, first + last_month_end.day):
+            past_game(self.user, "daily", day=day)
+        self.assertEqual(self.stats()["perfect_month"], 1)
+        self.assertIn(("perfect_month", "gold"), self.earned())
+        Game.objects.filter(user=self.user, date=last_month_end).delete()  # one day missed
+        self.assertNotIn(("perfect_month", "gold"), self.earned())
+
+    def test_reign_counts_days_at_number_one(self):
+        rival = User.objects.create_user("rival", password=PASSWORD)
+        guest = User.objects.get_or_create(username="Anonymous")[0]
+        past_game(self.user, "easy", tries=5, day=40)
+        past_game(guest, "easy", tries=1, day=35)  # guests never hold #1
+        past_game(rival, "easy", tries=3, day=10)  # takes #1 from player1 after 30 days
+        past_game(self.user, "easy", tries=4, day=5)  # not better than the rival's
+        past_game(self.user, "hard", tries=5, day=8)  # #1 on hard for 8 days
+        self.assertEqual(self.stats()["reign"], 38)
+        self.assertIn(("reign", "silver"), self.earned())
+        self.assertEqual(achievements.evaluate(rival)[1]["reign"], 10)
+
+    def test_mythic_tier_draws_and_shows(self):
+        found = {("unbeaten", tier): None for tier in achievements.TIERS}
+        with mock.patch.object(achievements, "evaluate", return_value=(found, {})):
+            page = self.client.get("/user/player1/").content.decode()
+        self.assertIn('class="nb nb-mythic"', page)
+        self.assertIn("nb-text-mythic", page)
+
     def test_families_are_well_formed(self):
         codes = [f[0] for f in achievements.FAMILIES]
         self.assertEqual(len(codes), len(set(codes)))
         for code, name, what, thresholds in achievements.FAMILIES:
             with self.subTest(code=code):
-                self.assertEqual(len(thresholds), 4)
+                self.assertEqual(len(thresholds), len(achievements.TIERS))
                 values = [t for t in thresholds if t is not None]
                 self.assertTrue(values)
                 order = sorted(values, reverse=code in achievements.LOWER_IS_BETTER)

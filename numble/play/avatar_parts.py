@@ -86,6 +86,17 @@ PARTS = {
                    '<path d="M-4 32Q14 12 32 24T68 16V34Q50 26 32 38T-4 42Z" fill="#2ee59d" opacity=".45"/>'
                    '<g fill="#fff"><circle cx="8" cy="6" r=".8"/><circle cx="56" cy="5" r="1"/><circle cx="48" cy="44" r=".7"/><circle cx="10" cy="50" r=".9"/><circle cx="26" cy="4" r=".6"/></g>',
                    ("daily_run", "gold")),
+        "moonlit": ("Moonlit", '<rect width="64" height="64" fill="#1a2350"/><circle cx="49" cy="15" r="9" fill="#fff3c4"/><circle cx="53" cy="11.5" r="8" fill="#1a2350"/>'
+                    + "".join(f'<circle cx="{x}" cy="7" r="2.6" fill="#fff3c4" opacity=".9"/><circle cx="{x + d}" cy="7" r="2.6" fill="#1a2350"/>'
+                              for x, d in [(6, 3.5), (13, 1.8), (20, 9), (27, -1.8)])
+                    + '<g fill="#fff"><circle cx="38" cy="5" r=".7"/><circle cx="58" cy="30" r=".8"/><circle cx="6" cy="22" r=".6"/><circle cx="10" cy="44" r=".8"/></g>',
+                    ("perfect_month", "gold")),
+        "nebula": ("Nebula", '<rect width="64" height="64" fill="#090418"/><circle cx="14" cy="16" r="18" fill="#f472b6" opacity=".28"/>'
+                   '<circle cx="50" cy="24" r="20" fill="#22d3ee" opacity=".22"/><circle cx="34" cy="8" r="12" fill="#a78bfa" opacity=".35"/>'
+                   '<ellipse cx="32" cy="22" rx="34" ry="7" fill="none" stroke="#fde68a" stroke-opacity=".5" transform="rotate(-12 32 22)"/>'
+                   '<g fill="#fff">' + "".join(f'<circle cx="{x}" cy="{y}" r="{r}"/>' for x, y, r in
+                                               [(6, 6, .8), (22, 30, .6), (44, 6, 1), (58, 12, .7), (56, 42, .9), (8, 40, .7), (30, 3, .5)]) + "</g>"
+                   + star(52, 52, 3, "#fff") + star(10, 54, 2, "#fde68a"), ("wins", "mythic")),
     },
     "pattern": {
         "none": ("None", "", None),
@@ -319,6 +330,12 @@ PARTS = {
                       '<circle cx="32" cy="57.5" r="1" fill="#2ecc71"/><circle cx="35" cy="57.5" r="1" fill="#3fa7ff"/>'
                       '<rect x="12" y="55" width="7" height="4.5" rx=".8" fill="#3f6fd8"/><path d="M13 57.2H18" stroke="#fff" stroke-width=".8"/>'
                       '<circle cx="48.5" cy="57" r="3" fill="#e74c3c"/>' + star(48.5, 57, 1.6, "#fff"), ("wins_2d", "gold")),
+        "wings": ("Mythic wings", ('<g fill="#f5f3ff" stroke="#a78bfa" stroke-width=".7">'
+                                   '<path d="M21 50Q4 53 0 36Q6 40 10 40Q1 31 2 21Q9 31 14 32Q8 23 10 14Q17 27 25 36Z"/>'
+                                   '<path d="M43 50Q60 53 64 36Q58 40 54 40Q63 31 62 21Q55 31 50 32Q56 23 54 14Q47 27 39 36Z"/></g>'
+                                   '<path d="M10 40Q4 34 3 25M14 32Q9 26 9 18M54 40Q60 34 61 25M50 32Q55 26 55 18" fill="none" stroke="#67e8f9" stroke-width=".7"/>',
+                                   '<path d="M26 47Q32 52 38 47" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1.5"/>' + star(32, 57, 3, "#fde68a")),
+                  ("unbeaten", "mythic")),
         "royal": ("Royal robe", '<path d="M8 64Q8 48 32 47Q56 48 56 64Z" fill="#8e1b3a"/><path d="M30 50L32 64L34 50Z" fill="#000" fill-opacity=".2"/>'
                   '<path d="M16 51Q32 60 48 51L49.5 56Q32 66 14.5 56Z" fill="#fff"/>'
                   '<g fill="#222">' + "".join(f'<path d="M{x} {y}l.6 1.4-.6-.4-.6.4z"/>' for x, y in [(19, 54.5), (24, 57), (29, 58.5), (35, 58.5), (40, 57), (45, 54.5)]) + "</g>"
@@ -449,6 +466,14 @@ PARTS = {
         "halo": ("Halo", '<ellipse cx="32" cy="6" rx="11" ry="3" fill="none" stroke="#f1c40f" stroke-width="2.5"/>', ("flawless", "silver")),
         "laurel": ("Laurel", '<path d="M19 31Q14 16 26 10M45 31Q50 16 38 10" fill="none" stroke="#27ae60" stroke-width="3" stroke-dasharray="3 1.5"/>', ("on_fire", "gold")),
         "crown": ("Crown", '<path d="M20 14L22 3L27 9L32 1L37 9L42 3L44 14Z" fill="#f1c40f" stroke="#c69c00"/><circle cx="32" cy="10" r="1.6" fill="#e74c3c"/>', ("podium", "gold")),
+        "champion_crown": ("Champion's crown", '<path d="M19 15Q19 4 32 3Q45 4 45 15Z" fill="#b3123a"/>'
+                           '<path d="M18 18L17 6L23 11L27 3L32 9L37 3L41 11L47 6L46 18Z" fill="#f5c542" stroke="#b8860b" stroke-width=".6"/>'
+                           '<g fill="#fdfdf5"><circle cx="17" cy="6" r="1.2"/><circle cx="27" cy="3" r="1.2"/><circle cx="37" cy="3" r="1.2"/><circle cx="47" cy="6" r="1.2"/></g>'
+                           '<path d="M32 0V5M30 2H34" stroke="#f5c542" stroke-width="1.2"/>'
+                           '<circle cx="32" cy="13" r="1.8" fill="#e11d48"/><circle cx="24.5" cy="14" r="1.3" fill="#2563eb"/><circle cx="39.5" cy="14" r="1.3" fill="#16a34a"/>'
+                           '<rect x="17" y="17" width="30" height="3.8" rx="1.5" fill="#fff"/>'
+                           '<g fill="#222">' + "".join(f'<path d="M{x} 18l.5 1.3-.5-.4-.5.4z"/>' for x in range(20, 46, 5)) + "</g>",
+                           ("reign", "gold")),
         "samurai": ("Samurai helmet", '<path d="M17 19Q17 6 32 6Q47 6 47 19Z" fill="#2d2d3a"/><path d="M20 12H44M18.5 16H45.5" stroke="#4a4a60" stroke-width=".8"/>'
                     '<path d="M15 19H49L46.5 22H17.5Z" fill="#3d3d4f"/><path d="M16 20L12 28L19 23ZM48 20L52 28L45 23Z" fill="#2d2d3a"/>'
                     '<path d="M32 13Q22 11 17 0Q26 7 32 8Q38 7 47 0Q42 11 32 13Z" fill="#f5c542" stroke="#b8860b" stroke-width=".4"/>'

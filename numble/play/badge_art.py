@@ -1,7 +1,8 @@
 """
 Badge art: an SVG medal per tier with a drawn icon per achievement family.
 Bronze is a plain disc, silver adds a notched rim and ribbon, gold a sunburst, shine and
-sparkles, legendary a glowing crystal crest with laurels. Everything here is fixed markup.
+sparkles, legendary a glowing crystal crest with laurels, mythic a winged cosmic star with an
+orbit ring. Everything here is fixed markup.
 """
 import itertools
 import math
@@ -28,7 +29,11 @@ ICONS = {
     "vision_2d": _stroke("M12 2a10 10 0 1 0 .01 0", 2) + '<path d="M12 4.5l3 7.5h-6z"/><path d="M12 19.5 9 12h6z" opacity=".5"/>',
     "unbeaten": '<path d="M12 1 3 4.8v6.4c0 5.8 3.8 10 9 11.8 5.2-1.8 9-6 9-11.8V4.8z"/><path d="M7.5 12l3 3 6-6.5" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="2.2" stroke-linecap="round"/>',
     "podium": '<path d="M8.5 11h7v11h-7zM1 15.5h7V22H1zM16 13.5h7V22h-7z"/><path d="M12 1.5l1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z"/>',
-    "collector": '<rect x="2" y="13" width="5" height="9" rx="1"/><rect x="9.5" y="7" width="5" height="15" rx="1"/><rect x="17" y="2" width="5" height="20" rx="1"/>',
+    "reign": '<path d="M2 18.5 1 6.5l5.5 4.5L12 3l5.5 8L23 6.5l-1 12z"/><rect x="2" y="19.8" width="20" height="2.7" rx="1"/>'
+             '<circle cx="12" cy="13.5" r="2" fill="#000" fill-opacity=".3"/>',
+    "perfect_month": _stroke("M4 4h16a2.5 2.5 0 0 1 2.5 2.5V20A2.5 2.5 0 0 1 20 22.5H4A2.5 2.5 0 0 1 1.5 20V6.5A2.5 2.5 0 0 1 4 4zM1.5 9h21M7 1.5v4M17 1.5v4", 2)
+                     + '<path d="M12 10.5l1.6 3.2 3.5.5-2.5 2.5.6 3.5-3.2-1.7-3.2 1.7.6-3.5-2.5-2.5 3.5-.5z"/>',
+    "collector":'<rect x="2" y="13" width="5" height="9" rx="1"/><rect x="9.5" y="7" width="5" height="15" rx="1"/><rect x="17" y="2" width="5" height="20" rx="1"/>',
     "popular": '<circle cx="8" cy="7" r="4"/><circle cx="17" cy="8" r="3.3"/><path d="M1 21c0-5 3-8 7-8s7 3 7 8zM14.3 13.4c.9-.4 1.8-.6 2.7-.6 3.5 0 6 2.6 6 7.2h-6.5c0-2.7-.8-4.9-2.2-6.6z"/>',
     "on_fire": '<path d="M12 1c1 4.5 6.5 6.5 6.5 13a6.5 6.5 0 0 1-13 0c0-3.3 2-5.4 3.2-6.4 0 2.2.9 3.5 2.2 3.9C10.4 7.8 11.4 4.6 12 1z"/><path d="M12 13c.6 2 3 2.8 3 5a3 3 0 0 1-6 0c0-1.5 1-2.3 1.6-2.8.3 1 .8 1.3 1.1 1.3 0-1.6 0-2.4.3-3.5z" fill="#fff" fill-opacity=".45"/>',
     "daily_run": _stroke("M4 4h16a2.5 2.5 0 0 1 2.5 2.5V20A2.5 2.5 0 0 1 20 22.5H4A2.5 2.5 0 0 1 1.5 20V6.5A2.5 2.5 0 0 1 4 4zM1.5 9h21M7 1.5v4M17 1.5v4", 2) + _stroke("M7 15.5l3 3 7-7", 2.5),
@@ -107,6 +112,19 @@ def svg(code, tier, size=56, locked=False):
                 f'<g transform="translate(20 18)" color="#fff" fill="#fff">{icon}</g>'
                 '<path d="M17 22a16 16 0 0 1 14-10" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-linecap="round"/>'
                 + _sparkle(8, 9, 4) + _sparkle(57, 15, 3))
+    elif tier == "mythic":
+        defs = (_gradient(a, [(0, "#67e8f9"), (.35, "#a78bfa"), (.7, "#f472b6"), (1, "#fde68a")], False)
+                + _gradient(b, [(0, "#ffffff"), (1, "#c4b5fd")])
+                + f'<radialGradient id="{a}c"><stop offset="0" stop-color="#4c1d95"/><stop offset="1" stop-color="#0b0420"/></radialGradient>')
+        wing = ('<path d="M17 36Q4 36 1 22Q6 27 10 27Q3 20 3 10Q9 19 14 20Q10 13 11 5Q16 16 21 20Z"/>'
+                '<path d="M17 36Q8 34 5 26M14 28Q8 24 7 15M18 24Q14 18 14 11" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".8"/>')
+        body = (f'<g fill="url(#{a})" stroke="#fff" stroke-opacity=".5" stroke-width=".5">{wing}<g transform="translate(64 0) scale(-1 1)">{wing}</g></g>'
+                f'<polygon points="{_rim(8, 29, 23, cy=32)}" fill="url(#{a})" stroke="#fff" stroke-opacity=".8" stroke-width=".8"/>'
+                f'<circle cx="32" cy="32" r="20" fill="url(#{a}c)" stroke="url(#{b})" stroke-width="1.6"/>'
+                '<g fill="#fff"><circle cx="22" cy="24" r=".7"/><circle cx="43" cy="40" r=".6"/><circle cx="41" cy="22" r=".5"/><circle cx="23" cy="42" r=".5"/></g>'
+                f'<ellipse cx="32" cy="32" rx="22" ry="6.5" fill="none" stroke="#fde68a" stroke-opacity=".75" stroke-width="1" transform="rotate(-25 32 32)"/>'
+                f'<g transform="translate(20 20)" color="#fff" fill="url(#{b})">{icon}</g>'
+                + _sparkle(32, 3, 4.5, "#fde68a") + _sparkle(57, 56, 3.5) + _sparkle(7, 56, 3.5) + _sparkle(52, 6, 2.5, "#67e8f9"))
     else:  # legendary
         defs = (_gradient(a, [(0, "#c084fc"), (.5, "#ec4899"), (1, "#f59e0b")], False)
                 + _gradient(b, [(0, "#fef9c3"), (1, "#fbbf24")]))

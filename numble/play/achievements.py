@@ -1,49 +1,53 @@
 """
-Achievements: badges earned from a player's games, in four tiers.
+Achievements: badges earned from a player's games, in five tiers.
 
 A badge is earned by the game that first pushes a count past its threshold, so replaying a
 player's history credits past games too. Earned badges are saved when a game finishes; the
 profile shows saved and replayed badges together, so nobody waits for a game to see old ones.
 """
+import calendar
 import datetime
 import logging
 from collections import Counter
 
 from django.db import transaction
+from django.utils import timezone
 
 from .models import Achievement, Follow, Game, Leaderboard
 
-TIERS = ["bronze", "silver", "gold", "legendary"]
+TIERS = ["bronze", "silver", "gold", "legendary", "mythic"]
 MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
 
-# code, name, what is counted, thresholds for bronze/silver/gold/legendary (None: no badge in that tier)
+# code, name, what is counted, thresholds for bronze/silver/gold/legendary/mythic (None: no badge in that tier)
 # Listed hardest first: within a tier, the profile shows badges in this order.
 FAMILIES = [
-    ("flawless", "Flawless", "hard wins in 4 tries or fewer and under a minute", [None, 5, 25, 100]),
-    ("lucky", "Lucky Guess", "win on the very first try", [None, None, 1, None]),
-    ("lightning", "Lightning", "wins in under 30 seconds", [25, 100, 500, 1500]),
-    ("hard_fast", "Hard & Fast", "hard wins in under 90 seconds", [5, 25, 100, 300]),
-    ("sharpshooter", "Sharpshooter", "wins in 3 tries or fewer", [10, 50, 200, 500]),
-    ("hard_precision", "Mastermind", "hard wins in 4 tries or fewer", [5, 25, 100, 300]),
-    ("blind_instinct", "Echolocation", "blind wins in 6 tries or fewer", [5, 50, 200, 500]),
-    ("vision_2d", "Navigator", "2D wins in 4 tries or fewer", [3, 15, 50, 150]),
-    ("unbeaten", "Unbeaten", "wins in a row without a loss", [25, 100, 250, 500]),
-    ("podium", "Podium", "best leaderboard rank (top 10, top 3, then #1)", [10, 3, 1, None]),
-    ("collector", "Board Collector", "modes with you on the leaderboard at once", [None, 2, 4, 6]),
-    ("popular", "Popular", "followers", [3, 10, 25, 50]),
-    ("on_fire", "On Fire", "days in a row with a win", [3, 7, 30, 100]),
-    ("daily_run", "Daily Ritual", "days in a row winning the daily", [3, 7, 30, 100]),
-    ("dailies", "Daily Devotee", "dailies won", [7, 30, 100, 365]),
-    ("all_rounder", "All-Rounder", "wins in every mode", [1, 10, 50, 200]),
-    ("hard_wins", "Hard Worker", "hard wins", [10, 50, 200, 500]),
-    ("blind_wins", "Blindfolded", "blind wins", [10, 50, 250, 750]),
-    ("wins_2d", "Second Dimension", "2D wins", [10, 50, 150, 500]),
-    ("medium_wins", "Middle Ground", "medium wins", [10, 50, 200, 500]),
-    ("marathon", "Marathon", "wins in one day", [25, 50, 100, 200]),
-    ("quick", "Quick Thinker", "wins in under a minute", [10, 100, 500, 1500]),
-    ("wins", "Winner", "wins", [1, 100, 500, 2000]),
-    ("veteran", "Veteran", "games played", [50, 250, 1000, 5000]),
-    ("regular", "Regular", "days played", [7, 30, 100, 365]),
+    ("flawless", "Flawless", "hard wins in 4 tries or fewer and under a minute", [None, 5, 25, 100, 250]),
+    ("lucky", "Lucky Guess", "win on the very first try", [None, None, 1, None, None]),
+    ("lightning", "Lightning", "wins in under 30 seconds", [25, 100, 500, 1500, 5000]),
+    ("hard_fast", "Hard & Fast", "hard wins in under 90 seconds", [5, 25, 100, 300, 1000]),
+    ("sharpshooter", "Sharpshooter", "wins in 3 tries or fewer", [10, 50, 200, 500, 1500]),
+    ("hard_precision", "Mastermind", "hard wins in 4 tries or fewer", [5, 25, 100, 300, 1000]),
+    ("blind_instinct", "Echolocation", "blind wins in 6 tries or fewer", [5, 50, 200, 500, 1500]),
+    ("vision_2d", "Navigator", "2D wins in 4 tries or fewer", [3, 15, 50, 150, 500]),
+    ("unbeaten", "Unbeaten", "wins in a row without a loss", [25, 100, 250, 500, 1000]),
+    ("podium", "Podium", "best leaderboard rank (top 10, top 3, then #1)", [10, 3, 1, None, None]),
+    ("reign", "Reigning Champion", "days at #1 on a leaderboard (each board counts)", [7, 30, 100, 365, 1000]),
+    ("collector", "Board Collector", "modes with you on the leaderboard at once", [None, 2, 4, 6, None]),
+    ("perfect_month", "Perfect Month", "calendar months with every daily won", [None, None, 1, 3, 12]),
+    ("popular", "Popular", "followers", [3, 10, 25, 50, 100]),
+    ("on_fire", "On Fire", "days in a row with a win", [3, 7, 30, 100, 365]),
+    ("daily_run", "Daily Ritual", "days in a row winning the daily", [3, 7, 30, 100, 365]),
+    ("dailies", "Daily Devotee", "dailies won", [7, 30, 100, 365, 1000]),
+    ("all_rounder", "All-Rounder", "wins in every mode", [1, 10, 50, 200, 500]),
+    ("hard_wins", "Hard Worker", "hard wins", [10, 50, 200, 500, 1500]),
+    ("blind_wins", "Blindfolded", "blind wins", [10, 50, 250, 750, 2000]),
+    ("wins_2d", "Second Dimension", "2D wins", [10, 50, 150, 500, 1500]),
+    ("medium_wins", "Middle Ground", "medium wins", [10, 50, 200, 500, 1500]),
+    ("marathon", "Marathon", "wins in one day", [25, 50, 100, 200, 300]),
+    ("quick", "Quick Thinker", "wins in under a minute", [10, 100, 500, 1500, 5000]),
+    ("wins", "Winner", "wins", [1, 100, 500, 2000, 5000]),
+    ("veteran", "Veteran", "games played", [50, 250, 1000, 5000, 10000]),
+    ("regular", "Regular", "days played", [7, 30, 100, 365, 1000]),
 ]
 FAMILY = {f[0]: f for f in FAMILIES}
 LOWER_IS_BETTER = {"podium"}
@@ -54,7 +58,7 @@ logger = logging.getLogger("django")
 def replay(games):
     """Yield (game, stats) after each game, oldest first. Each stat is the best value reached so far."""
     s = Counter()
-    days, day_wins, mode_wins = set(), Counter(), Counter()
+    days, day_wins, mode_wins, month_dailies = set(), Counter(), Counter(), Counter()
     unbeaten = win_days = daily_days = 0
     last_win_day = last_daily_day = None
     one_day = datetime.timedelta(days=1)
@@ -87,6 +91,9 @@ def replay(games):
             if last_daily_day != g.date:
                 daily_days = daily_days + 1 if last_daily_day == g.date - one_day else 1
                 last_daily_day = g.date
+                month = (g.date.year, g.date.month)
+                month_dailies[month] += 1
+                s["perfect_month"] += month_dailies[month] == calendar.monthrange(*month)[1]
             s["daily_run"] = max(s["daily_run"], daily_days)
 
         tries, mode = g.number_of_tries, g.game_mode
@@ -139,10 +146,28 @@ def evaluate(user):
 
     stats["popular"] = Follow.objects.filter(following=user).count()
     credit("popular", stats["popular"], None)
+    stats["reign"] = reign_days()[user.pk]
+    credit("reign", stats["reign"], None)
 
     for code, tier, game_id in Achievement.objects.filter(user=user).values_list("code", "tier", "game_id"):
         found.setdefault((code, tier), game_id)  # once earned, a badge stays even if the rank is lost
     return found, stats
+
+
+def reign_days():
+    """Days each player has held #1, summed over boards, from game history: #1 is the best win so far
+    (fewest tries, then fastest; a tie keeps the earlier one), as on the leaderboard."""
+    games = (Game.objects.filter(game_won=True, game_completed=True).exclude(user__username="Anonymous")
+             .order_by("date", "pk").values_list("game_mode", "date", "number_of_tries", "duration", "user_id"))
+    days, best = Counter(), {}  # best: mode -> ((tries, duration), holder, since)
+    for mode, date, tries, duration, user_id in games:
+        if duration is not None and (mode not in best or (tries, duration) < best[mode][0]):
+            if mode in best:
+                days[best[mode][1]] += (date - best[mode][2]).days
+            best[mode] = ((tries, duration), user_id, date)
+    for _, user_id, since in best.values():
+        days[user_id] += (timezone.localdate() - since).days
+    return days
 
 
 def award(user, game):
