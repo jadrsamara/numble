@@ -78,6 +78,14 @@ PARTS = {
                    '<g fill="#fff"><circle cx="10" cy="12" r="1"/><circle cx="52" cy="9" r="1.3"/><circle cx="56" cy="36" r="1"/>'
                    '<circle cx="8" cy="40" r="1.2"/><circle cx="44" cy="20" r=".7"/><circle cx="24" cy="6" r=".8"/></g>'
                    + star(50, 52, 2.5, "#fff"), ("collector", "legendary")),
+        "code_rain": ("Code rain", '<rect width="64" height="64" fill="#03140a"/><g font-family="monospace" font-size="5" font-weight="bold">' + "".join(
+            f'<text x="{x}" y="{y}" fill="{"#d9ffd4" if (x + y) % 23 == 0 else "#2bd96b"}" opacity="{((x * 3 + y) % 6 + 1) / 7:.2f}">{(x * 7 + y * 3) % 10}</text>'
+            for x in range(1, 64, 6) for y in range(5 + x % 4, 66, 6)) + "</g>", ("veteran", "gold")),
+        "aurora": ("Aurora", '<rect width="64" height="64" fill="#0b1026"/>'
+                   '<path d="M-4 22Q16 4 34 14T68 6V18Q50 12 34 24T-4 30Z" fill="#a259ff" opacity=".4"/>'
+                   '<path d="M-4 32Q14 12 32 24T68 16V34Q50 26 32 38T-4 42Z" fill="#2ee59d" opacity=".45"/>'
+                   '<g fill="#fff"><circle cx="8" cy="6" r=".8"/><circle cx="56" cy="5" r="1"/><circle cx="48" cy="44" r=".7"/><circle cx="10" cy="50" r=".9"/><circle cx="26" cy="4" r=".6"/></g>',
+                   ("daily_run", "gold")),
     },
     "pattern": {
         "none": ("None", "", None),
@@ -106,10 +114,19 @@ PARTS = {
             (30, 2, 80, "#ff9ff3"), (24, 14, 5, "#54a0ff")]), None),
         "rainbow": ("Rainbow", "".join(f'<path d="M{2 - i * 3} 64A{30 + i * 3} {30 + i * 3} 0 0 1 {62 + i * 3} 64" fill="none" stroke="{c}" stroke-width="3" opacity=".6"/>'
                                        for i, c in enumerate(["#9b59b6", "#3498db", "#2ecc71", "#f1c40f", "#e67e22", "#e74c3c"])), None),
+        "numbers": ("Numbers", "".join(f'<text x="{x}" y="{y}" font-size="{s}" font-family="monospace" font-weight="bold" transform="rotate({r} {x} {y})">{d}</text>'
+                                       for x, y, s, r, d in [(3, 10, 8, 12, 7), (24, 7, 6, -10, 3), (48, 11, 9, 8, 9), (5, 33, 7, -15, 1), (52, 34, 8, 14, 4),
+                                                             (2, 58, 9, 6, 8), (48, 60, 7, -12, 2), (36, 4, 5, 20, 5), (14, 20, 5, -5, 0)]), ("sharpshooter", "gold")),
+        "bolts": ("Bolts", "".join(f'<path transform="translate({x} {y}) scale({s})" d="M2 0L-2 5H1L-1 10L4 3H1L3 0Z" fill="#ffd32a" fill-opacity=".85"/>'
+                                   for x, y, s in [(6, 4, 1), (26, 2, .7), (52, 6, 1.1), (8, 30, .8), (55, 30, .9), (4, 52, 1), (54, 52, .8), (40, 1, .6)]), ("hard_fast", "silver")),
     },
-    "skin": free({f"tone{i}": c for i, c in enumerate(
-        ["#fde7d6", "#f9dcc4", "#f6cfb0", "#f1c27d", "#e0ac69", "#d29a5c", "#c68642", "#a0663a",
-         "#8d5524", "#6f4325", "#5c3a21", "#3f2716"], start=1)}),
+    "skin": {
+        **free({f"tone{i}": c for i, c in enumerate(
+            ["#fde7d6", "#f9dcc4", "#f6cfb0", "#f1c27d", "#e0ac69", "#d29a5c", "#c68642", "#a0663a",
+             "#8d5524", "#6f4325", "#5c3a21", "#3f2716"], start=1)}),
+        "alien": ("Alien", [(0, "#c8ffb0"), (1, "#4caf50")], ("medium_wins", "gold")),
+        "chrome": ("Chrome", [(0, "#ffffff"), (.45, "#b8c2cc"), (.55, "#8794a1"), (1, "#dfe6ec")], ("veteran", "silver")),
+    },
     "hair": {
         "short": ("Short", f'<path d="{SHORT}"/>', None),
         "side_part": ("Side part", '<path d="M18.5 27Q17 11 32 11Q47 11 45.5 26Q44 16 31 17Q25 18 21.5 22Q19.5 24 18.5 27Z"/>', None),
@@ -139,6 +156,11 @@ PARTS = {
         "bun": ("Bun", f'<path d="{SHORT}"/><circle cx="32" cy="9" r="6"/>', None),
         "space_buns": ("Space buns", f'<circle cx="21" cy="12" r="5.5"/><circle cx="43" cy="12" r="5.5"/><path d="{SHORT}"/>', None),
         "ponytail": ("Ponytail", ('<path d="M43 17Q57 20 53 46Q50 34 43 29Z"/>', f'<path d="{SHORT}"/>'), None),
+        "flames": ("Flames", ('<path d="M17 28Q12 16 20 8Q20 14 24 14Q22 4 30 0Q30 8 34 9Q36 2 42 4Q40 10 44 12Q50 8 49 16Q52 22 47 28Q46 18 32 17Q20 18 17 28Z"/>'
+                              '<path d="M22 17Q21 11 25 9Q25 13 28 13Q28 7 32 4Q32 10 36 11Q38 7 41 8Q40 12 43 15Q36 13 32 14Q26 14 22 17Z" fill="#fff" fill-opacity=".3"/>',
+                              f'<path d="{SHORT}"/>'), ("on_fire", "gold")),
+        "storm": ("Storm", ('<path d="M16 30L10 18L18 20L12 4L24 14L26 -2L32 12L38 -2L40 14L52 4L46 20L54 18L48 30Q46 16 32 16Q18 16 16 30Z"/>',
+                            '<path d="M18.5 26L21 15L25 20L28 13L31 19L35 13L38 19L42 15L45.5 26Q42 18 32 18Q22 18 18.5 26Z"/>'), ("lightning", "gold")),
         "bald": ("None", "", None),
     },
     "hair_color": {
@@ -150,6 +172,8 @@ PARTS = {
         "fire": ("Fire", [(0, "#ffe259"), (.5, "#ff7b00"), (1, "#d7263d")], ("on_fire", "silver")),
         "ocean": ("Ocean", [(0, "#7ef9ff"), (.5, "#2f80ed"), (1, "#1e3c72")], ("blind_instinct", "bronze")),
         "rainbow": ("Rainbow", [(0, "#ff5e5e"), (.25, "#ffc93c"), (.5, "#4cd964"), (.75, "#3fa7ff"), (1, "#a259ff")], ("all_rounder", "silver")),
+        "galaxy": ("Galaxy", [(0, "#ff9ff3"), (.5, "#7d5fff"), (1, "#1b1340")], ("vision_2d", "gold")),
+        "gold": ("Gold", [(0, "#fff1a8"), (.5, "#f5c542"), (1, "#b8860b")], ("wins", "gold")),
     },
     "brows": {  # drawn in the hair colour
         "natural": ("Natural", '<path d="M24 22.6Q27 21 30 22.6M34 22.6Q37 21 40 22.6" stroke-width="1.6"/>', None),
@@ -162,6 +186,9 @@ PARTS = {
         "worried": ("Worried", '<path d="M24 23.4L30 21.4M34 21.4L40 23.4" stroke-width="1.7"/>', None),
         "unibrow": ("Unibrow", '<path d="M23.5 22.6Q27 21 32 22.4Q37 21 40.5 22.6" stroke-width="2"/>', None),
         "none": ("None", "", None),
+        "bolt": ("Bolt", '<path d="M23.8 22.6L26 20.8L27.2 22.4L30.2 20.8M33.8 20.8L36.8 22.4L38 20.8L40.2 22.6" stroke-width="1.5" stroke-linejoin="round"/>', ("quick", "gold")),
+        "slit": ("Slit", '<path d="M23.8 22.8Q27 20.6 30.2 22.4M33.8 22.4Q37 20.6 40.2 22.8" stroke-width="2.4"/>'
+                 '<path d="M36.4 20.4L35.6 23.2M38 20.6L37.2 23.4" stroke="__SKIN__" stroke-width=".8"/>', ("sharpshooter", "silver")),
     },
     "eyes": {
         "round": ("Round", eyes(2.7, 3.1, 1.7), None),
@@ -184,9 +211,21 @@ PARTS = {
         "glow": ("Glow", '<g fill="#ff3b3b"><ellipse cx="27" cy="27.5" rx="3" ry="2.4"/><ellipse cx="37" cy="27.5" rx="3" ry="2.4"/></g>'
                  '<g fill="#fff"><circle cx="26" cy="27" r=".9"/><circle cx="36" cy="27" r=".9"/></g>', ("lightning", "silver")),
         "stars": ("Stars", star(27, 27.5, 3.4) + star(37, 27.5, 3.4), ("lucky", "gold")),
+        "cyborg": ("Cyborg", eyes(2.7, 3.1, 1.7).split('<ellipse cx="37"')[0]
+                   + '<path d="M31.5 22.8H42.5Q44 27.8 42.5 32.8H33Q31.5 27.8 31.5 22.8Z" fill="#8a96a3" stroke="#56606b" stroke-width=".6"/>'
+                     '<circle cx="37" cy="27.8" r="3.7" fill="#ff2e2e" opacity=".25"/><circle cx="37" cy="27.8" r="2.8" fill="#2d0a0a"/>'
+                     '<circle cx="37" cy="27.8" r="1.9" fill="#ff2e2e"/><circle cx="36.3" cy="27.1" r=".6" fill="#fff"/>'
+                     '<g fill="#56606b"><circle cx="33" cy="24.2" r=".5"/><circle cx="41" cy="31.4" r=".5"/></g>', ("hard_precision", "gold")),
+        "galaxy": ("Galaxy", "".join(f'<ellipse cx="{x}" cy="27.5" rx="3" ry="3.4" fill="#1b1340"/><circle cx="{x}" cy="27.8" r="2.1" fill="#6c3fd1"/>'
+                                     f'<circle cx="{x + .3}" cy="28" r="1" fill="#ff9ff3"/><g fill="#fff"><circle cx="{x - 1.2}" cy="26.3" r=".6"/>'
+                                     f'<circle cx="{x + 1.4}" cy="29.4" r=".35"/><circle cx="{x + 1.3}" cy="26" r=".25"/></g>' for x in (27, 37)), ("collector", "gold")),
     },
-    "eye_color": free({"dark": "#3b2314", "brown": "#7a4a24", "hazel": "#9a7b3c", "amber": "#d08a1c", "green": "#3c9a5f",
-                       "blue": "#3a7bd5", "gray": "#7b8a99", "violet": "#8e5cc7"}),
+    "eye_color": {
+        **free({"dark": "#3b2314", "brown": "#7a4a24", "hazel": "#9a7b3c", "amber": "#d08a1c", "green": "#3c9a5f",
+                "blue": "#3a7bd5", "gray": "#7b8a99", "violet": "#8e5cc7"}),
+        "ember": ("Ember", [(0, "#ffe259"), (1, "#ff3d00")], ("on_fire", "silver")),
+        "ice": ("Ice", [(0, "#e0ffff"), (1, "#00a8d6")], ("unbeaten", "silver")),
+    },
     "mouth": {
         "smile": ("Smile", '<path d="M27 34Q32 40 37 34Z" fill="#7a1f1f"/><path d="M28.2 34.4H35.8L35.2 35.5H28.8Z" fill="#fff"/>', None),
         "grin": ("Grin", '<path d="M25.5 33.5Q32 42 38.5 33.5Z" fill="#7a1f1f"/><path d="M26.5 33.9H37.5L36.6 35.6H27.4Z" fill="#fff"/>'
@@ -205,6 +244,12 @@ PARTS = {
         "kiss": ("Kiss", heart(32, 35.6, .55, "#e84a5f"), None),
         "tongue": ("Tongue", '<path d="M27 34Q32 38.5 37 34Z" fill="#7a1f1f"/><path d="M30.5 35.5H34.5V38.5Q32.5 40.5 30.5 38.5Z" fill="#e8737a"/>', None),
         "lipstick": ("Lipstick", '<path d="M28 34.6Q30 33.2 32 34.2Q34 33.2 36 34.6Q32 38.6 28 34.6Z" fill="#d6304a"/>', None),
+        "grill": ("Gold grill", '<path d="M25.5 33.5Q32 42 38.5 33.5Z" fill="#7a1f1f"/><path d="M26.5 33.9H37.5L36.4 36.4H27.6Z" fill="#f5c542"/>'
+                  '<path d="M29.2 33.9V36.4M32 33.9V36.4M34.8 33.9V36.4" stroke="#b8860b" stroke-width=".5"/><circle cx="30.6" cy="35.1" r=".55" fill="#a5f3fc"/>',
+                  ("popular", "gold")),
+        "fire_breath": ("Fire breath", '<ellipse cx="32" cy="35.5" rx="2.6" ry="2.8" fill="#7a1f1f"/>'
+                        '<path d="M33 35Q42 29.5 51 35.5Q47 35.5 48 38.5Q44 36.5 43 40.5Q39.5 37 33 36.6Z" fill="#ff7b00"/>'
+                        '<path d="M33.5 35.6Q40 33 45.5 36.4Q41.5 36.4 40.5 38.4Q37.5 36.6 33.5 36.2Z" fill="#ffe259"/>', ("hard_fast", "gold")),
     },
     "face": {  # beards etc. are drawn in the hair colour
         "none": ("None", "", None),
@@ -226,6 +271,14 @@ PARTS = {
                                 '<rect x="38.8" y="30.5" width="2.4" height="3" fill="#e6b088"/></g>', ""), None),
         "scar": ("Scar", ('<path d="M38 19.5L41.5 26M38.6 21.6L40.4 21M39.6 23.6L41.4 23" stroke="#b5655a" stroke-width=".8" stroke-linecap="round"/>', ""), None),
         "sparkles": ("Sparkles", (star(22, 32, 1.6, "#ffd32a") + star(42, 32, 1.6, "#ffd32a") + star(24, 35, 1, "#ffd32a"), ""), None),
+        "circuits": ("Neon circuits", ('<g fill="none" stroke="#00e5ff" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round">'
+                                       '<path d="M20.5 30H23.5L25 32H26.5M21.5 34.2H24.5M43.5 30H40.5L39 32H37.5M42.5 34.2H39.5"/></g>'
+                                       '<g fill="#00e5ff"><circle cx="26.5" cy="32" r=".6"/><circle cx="37.5" cy="32" r=".6"/>'
+                                       '<circle cx="24.5" cy="34.2" r=".5"/><circle cx="39.5" cy="34.2" r=".5"/></g>', ""), ("vision_2d", "silver")),
+        "masquerade": ("Masquerade", ('<path d="M43 25Q48 16 53 11Q50 19 45.5 26.5Z" fill="#9b59b6"/><path d="M44 24Q50 19 55 17Q50 22 45.5 26.5Z" fill="#c39bd3"/>'
+                                      '<path d="M20 26Q22 22.5 27 23.2Q31 23.6 32 25.6Q33 23.6 37 23.2Q42 22.5 44 26Q44 31 38 31.6Q34 31.6 32 29.2Q30 31.6 26 31.6Q20 31 20 26Z" '
+                                      'fill="#f5c542" stroke="#b8860b" stroke-width=".5"/><g fill="#fff8d0"><circle cx="22.5" cy="27" r=".5"/><circle cx="41.5" cy="27" r=".5"/></g>', ""),
+                       ("dailies", "gold")),
     },
     "top": {
         "tshirt": ("T-shirt", '<path d="M26 47Q32 52 38 47" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1.5"/>', None),
@@ -261,6 +314,15 @@ PARTS = {
                           '<circle cx="24" cy="48.5" r="1.8" fill="#f1c40f"/><circle cx="40" cy="48.5" r="1.8" fill="#f1c40f"/>'), ("marathon", "gold")),
         "armor": ("Armor", '<path d="M8 64Q8 48 32 47Q56 48 56 64Z" fill="#aab4be"/><path d="M14 57H50M18 52H46" stroke="#f1c40f" stroke-width="2"/>'
                   '<ellipse cx="12" cy="52" rx="6" ry="4" fill="#8794a1"/><ellipse cx="52" cy="52" rx="6" ry="4" fill="#8794a1"/>', ("unbeaten", "gold")),
+        "astronaut": ("Space suit", '<path d="M8 64Q8 48 32 47Q56 48 56 64Z" fill="#eef1f5"/><path d="M23.5 46Q32 51 40.5 46L41.5 49.5Q32 55.5 22.5 49.5Z" fill="#c8ced6"/>'
+                      '<rect x="26" y="54" width="12" height="7" rx="1.5" fill="#56606b"/><circle cx="29" cy="57.5" r="1" fill="#ff4d4d"/>'
+                      '<circle cx="32" cy="57.5" r="1" fill="#2ecc71"/><circle cx="35" cy="57.5" r="1" fill="#3fa7ff"/>'
+                      '<rect x="12" y="55" width="7" height="4.5" rx=".8" fill="#3f6fd8"/><path d="M13 57.2H18" stroke="#fff" stroke-width=".8"/>'
+                      '<circle cx="48.5" cy="57" r="3" fill="#e74c3c"/>' + star(48.5, 57, 1.6, "#fff"), ("wins_2d", "gold")),
+        "royal": ("Royal robe", '<path d="M8 64Q8 48 32 47Q56 48 56 64Z" fill="#8e1b3a"/><path d="M30 50L32 64L34 50Z" fill="#000" fill-opacity=".2"/>'
+                  '<path d="M16 51Q32 60 48 51L49.5 56Q32 66 14.5 56Z" fill="#fff"/>'
+                  '<g fill="#222">' + "".join(f'<path d="M{x} {y}l.6 1.4-.6-.4-.6.4z"/>' for x, y in [(19, 54.5), (24, 57), (29, 58.5), (35, 58.5), (40, 57), (45, 54.5)]) + "</g>"
+                  '<circle cx="32" cy="59.5" r="2" fill="#f5c542" stroke="#b8860b" stroke-width=".4"/><circle cx="32" cy="59.5" r=".8" fill="#c0392b"/>', ("veteran", "gold")),
     },
     "top_color": {
         **free({"blue": "#3f6fd8", "sky": "#5dade2", "red": "#e74c3c", "maroon": "#8e2c3a", "pink": "#f48fb1",
@@ -269,6 +331,8 @@ PARTS = {
                 "gray": "#95a5a6", "black": "#222222", "white": "#eeeeee"}),
         "gold": ("Gold", [(0, "#fff1a8"), (.5, "#f5c542"), (1, "#c88a00")], ("wins", "silver")),
         "holo": ("Holo", [(0, "#a1ffce"), (.5, "#faffd1"), (1, "#c4a1ff")], ("sharpshooter", "silver")),
+        "neon": ("Neon", [(0, "#00f5a0"), (1, "#00b3f5")], ("quick", "gold")),
+        "sunset": ("Sunset", [(0, "#ffb36b"), (.5, "#ff6f91"), (1, "#845ec2")], ("regular", "gold")),
     },
     "neck": {
         "none": ("None", "", None),
@@ -288,6 +352,15 @@ PARTS = {
                                       for a, c in zip(range(-15, 16, 5), ["#ff6b81", "#feca57", "#ff9ff3", "#ff6b81", "#feca57", "#ff9ff3", "#ff6b81"])), None),
         "medal": ("Medal", '<path d="M28 44L30.5 52H33.5L36 44" fill="none" stroke="#2563eb" stroke-width="1.6"/><circle cx="32" cy="54" r="3" fill="#f1c40f" stroke="#c69c00" stroke-width=".6"/>'
                   + star(32, 54, 1.6, "#fff"), ("podium", "bronze")),
+        "number_one": ("#1 chain", '<path d="M25.5 44Q32 53 38.5 44" fill="none" stroke="#f5c542" stroke-width="1.7" stroke-dasharray="1.4 .6"/>'
+                       '<circle cx="32" cy="54" r="3.8" fill="#f5c542" stroke="#b8860b" stroke-width=".6"/>'
+                       '<text x="32" y="56.2" font-size="6" font-weight="bold" text-anchor="middle" font-family="sans-serif" fill="#7a5200">1</text>'
+                       '<circle cx="30.2" cy="52.4" r=".5" fill="#fff" fill-opacity=".8"/>', ("podium", "gold")),
+        "diamonds": ("Diamond necklace", line("M24.5 45Q32 54 39.5 45", "#eef3f6", .7) + "".join(
+            f'<path d="M{x} {y - s}l{s} {s}-{s} {s * 1.6}-{s}-{s * 1.6}z" fill="#bff6ff" stroke="#1e6fa8" stroke-width=".35"/>'
+            f'<path d="M{x - s * .4} {y - s * .2}l{s * .4}-{s * .5}" stroke="#fff" stroke-width=".4"/>'
+            for x, y, s in [(26.2, 48.4, 1.1), (28.8, 50.6, 1.3), (32, 52, 2), (35.2, 50.6, 1.3), (37.8, 48.4, 1.1)]) + star(34, 50, .9, "#fff"),
+            ("collector", "silver")),
     },
     "earrings": {
         "none": ("None", "", None),
@@ -303,6 +376,10 @@ PARTS = {
         "cross": ("Cross", both_ears('<path d="M18.6 31.6V35.6M17.4 32.8H19.8" stroke="#dfe6e9" stroke-width=".7"/>'), None),
         "feathers": ("Feathers", both_ears('<path d="M18.6 31.6Q15.5 36 18 40Q20.5 36 18.6 31.6Z" fill="#16a085"/><path d="M18.6 32V39.5" stroke="#0e6655" stroke-width=".3"/>'), None),
         "diamonds": ("Diamonds", both_ears('<path d="M18.6 31.2L20.2 32.8L18.6 35.2L17 32.8Z" fill="#a5f3fc" stroke="#fff" stroke-width=".3"/>'), ("dailies", "silver")),
+        "bolts": ("Lightning bolts", both_ears('<path d="M19 31.6L17.6 34.4H19L17.8 37.8L20.4 33.6H18.9L20 31.6Z" fill="#ffd32a" stroke="#c69c00" stroke-width=".25"/>'),
+                  ("lightning", "silver")),
+        "orbs": ("Glowing orbs", both_ears('<path d="M18.6 31.4V32.4" stroke="#cfd8dc" stroke-width=".4"/><circle cx="18.6" cy="34" r="2.8" fill="#00e5ff" opacity=".3"/>'
+                                           '<circle cx="18.6" cy="34" r="1.6" fill="#7ef9ff"/><circle cx="18.1" cy="33.5" r=".5" fill="#fff"/>'), ("blind_instinct", "gold")),
     },
     "glasses": {
         "none": ("None", "", None),
@@ -328,6 +405,12 @@ PARTS = {
         "vr": ("VR headset", '<path d="M17 27H47" stroke="#222" stroke-width="2"/><rect x="20.5" y="22.5" width="23" height="10" rx="3.5" fill="#ecf0f1" stroke="#bdc3c7"/>'
                '<rect x="22.5" y="24.5" width="19" height="6" rx="2.5" fill="#2d3436"/><path d="M24 26.5H30" stroke="#74b9ff" stroke-width=".8"/>', ("vision_2d", "silver")),
         "visor": ("Laser visor", '<rect x="20" y="24.5" width="24" height="5.5" rx="2.7" fill="#00e5ff" fill-opacity=".85"/><path d="M21.5 26H42.5" stroke="#fff" stroke-opacity=".7" stroke-width=".8"/>', ("lightning", "gold")),
+        "pixel": ("Pixel shades", '<g fill="#111"><rect x="20" y="24.6" width="24" height="1.6"/><rect x="21.6" y="26.2" width="8" height="1.6"/>'
+                  '<rect x="34.4" y="26.2" width="8" height="1.6"/><rect x="23.2" y="27.8" width="4.8" height="1.6"/><rect x="36" y="27.8" width="4.8" height="1.6"/></g>'
+                  '<g fill="#fff"><rect x="23.2" y="26.2" width="1.6" height="1.6"/><rect x="36" y="26.2" width="1.6" height="1.6"/></g>', ("quick", "silver")),
+        "gold_aviator": ("Gold aviators", '<g stroke="#b8860b" stroke-width=".9"><path d="M22.5 25H31.5Q31.5 32 27 32Q22.5 32 22.5 25Z" fill="#f5c542"/>'
+                         '<path d="M32.5 25H41.5Q41.5 32 37 32Q32.5 32 32.5 25Z" fill="#f5c542"/><path d="M31.5 25.6H32.5" fill="none"/></g>'
+                         '<path d="M24 26.5L27 29.5M34 26.5L37 29.5" stroke="#fff8d0" stroke-width="1.1" stroke-linecap="round"/>', ("hard_wins", "gold")),
     },
     "hat": {
         "none": ("None", "", None),
@@ -366,6 +449,14 @@ PARTS = {
         "halo": ("Halo", '<ellipse cx="32" cy="6" rx="11" ry="3" fill="none" stroke="#f1c40f" stroke-width="2.5"/>', ("flawless", "silver")),
         "laurel": ("Laurel", '<path d="M19 31Q14 16 26 10M45 31Q50 16 38 10" fill="none" stroke="#27ae60" stroke-width="3" stroke-dasharray="3 1.5"/>', ("on_fire", "gold")),
         "crown": ("Crown", '<path d="M20 14L22 3L27 9L32 1L37 9L42 3L44 14Z" fill="#f1c40f" stroke="#c69c00"/><circle cx="32" cy="10" r="1.6" fill="#e74c3c"/>', ("podium", "gold")),
+        "samurai": ("Samurai helmet", '<path d="M17 19Q17 6 32 6Q47 6 47 19Z" fill="#2d2d3a"/><path d="M20 12H44M18.5 16H45.5" stroke="#4a4a60" stroke-width=".8"/>'
+                    '<path d="M15 19H49L46.5 22H17.5Z" fill="#3d3d4f"/><path d="M16 20L12 28L19 23ZM48 20L52 28L45 23Z" fill="#2d2d3a"/>'
+                    '<path d="M32 13Q22 11 17 0Q26 7 32 8Q38 7 47 0Q42 11 32 13Z" fill="#f5c542" stroke="#b8860b" stroke-width=".4"/>'
+                    '<circle cx="32" cy="13" r="2" fill="#c0392b" stroke="#f5c542" stroke-width=".5"/>', ("unbeaten", "legendary")),
+        "star_orbit": ("Star orbit", '<ellipse cx="32" cy="9" rx="18" ry="4.5" fill="none" stroke="#ffd32a" stroke-opacity=".35" stroke-width="2.4"/>'
+                       '<ellipse cx="32" cy="9" rx="18" ry="4.5" fill="none" stroke="#fff3b0" stroke-width=".7" stroke-dasharray="2.5 1.5"/>'
+                       + star(14, 9, 3.2, "#ffc312") + star(32, 4.5, 4, "#ffd32a") + star(50, 9, 3.2, "#ffc312")
+                       + star(22, 13, 2.4, "#fff3b0") + star(42, 13, 2.4, "#fff3b0"), ("collector", "gold")),
     },
     "pet": {
         "none": ("None", "", None),
@@ -428,6 +519,16 @@ PARTS = {
                                  '<ellipse cx="-2.6" cy="-1.5" rx="1.4" ry="1.7" fill="#f1c40f"/><ellipse cx="2.6" cy="-1.5" rx="1.4" ry="1.7" fill="#f1c40f"/>'
                                  f'<path d="M-2.6-2.8V-.2M2.6-2.8V-.2" stroke="{INK}" stroke-width=".7"/>'
                                  '<circle cx="-1.3" cy="3" r=".6" fill="#7a1f1f"/><circle cx="1.3" cy="3" r=".6" fill="#7a1f1f"/><path d="M7 1Q12-2 14 2Q11 1 12 5Q10 3 7 3Z" fill="#ff9f1a"/>'), ("wins", "gold")),
+        "phoenix": ("Phoenix", pet('<path d="M3 2Q12 0 14-8Q12-2 16-1Q12 4 6 6Z" fill="#ffb01f"/><path d="M3 3Q10 3 12-3Q11 2 14 2Q10 6 5 6Z" fill="#ff5e1f"/>'
+                                   '<ellipse cy="1" rx="5.5" ry="6.5" fill="#e63b2e"/><ellipse cx="-.5" cy="3" rx="3" ry="3.6" fill="#ffb01f"/>'
+                                   '<path d="M-2-5Q-4-11 0-9Q0-13 3-9Q5-11 3-5Z" fill="#ffd32a"/>'
+                                   f'<circle cx="-2" cy="-1.5" r="1.1" fill="{INK}"/><circle cx="-2.3" cy="-1.9" r=".35" fill="#fff"/><path d="M-5-1L-9 .5L-5 1.5Z" fill="#ffd32a"/>'),
+                    ("on_fire", "gold")),
+        "octopus": ("Octopus", pet('<g fill="#9b59b6"><path d="M-6 2Q-8 8-5 8Q-4 5-3 4ZM-3 3Q-4 9-1 9Q0 6 0 4ZM0 4Q1 9 3 9Q4 6 3 3ZM3 4Q5 8 6 7Q7 4 6 2Z"/>'
+                                   '<ellipse cy="-1" rx="6.5" ry="6.5"/></g><circle cx="-2.3" cy="-1" r="1.4" fill="#fff"/><circle cx="2.3" cy="-1" r="1.4" fill="#fff"/>'
+                                   f'<circle cx="-2.1" cy="-.8" r=".8" fill="{INK}"/><circle cx="2.5" cy="-.8" r=".8" fill="{INK}"/>'
+                                   '<circle cx="-4" cy="-4" r=".8" fill="#c39bd3"/><circle cx="3.6" cy="-4.6" r="1" fill="#c39bd3"/>'
+                                   f'<path d="M-1 2.4Q0 3.4 1 2.4" stroke="{INK}" stroke-width=".5" fill="none"/>'), ("blind_wins", "gold")),
     },
 }
 

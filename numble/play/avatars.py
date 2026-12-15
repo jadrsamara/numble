@@ -83,7 +83,7 @@ def svg(parts, size, box="0 0 64 64", css="avatar"):
         + art("eyes") + art("mouth")
         + f'<g fill="{hair}">{face_front}{hair_front}</g>'
         + art("glasses") + art("hat") + art("pet"))
-    body = (body.replace("__SKIN__", skin).replace("__EYE__", art("eye_color"))
+    body = (body.replace("__SKIN__", skin).replace("__EYE__", paint("eye_color"))
             .replace("__LIP__", "#f1b0a4" if is_dark(skin) else "#1b0f0a")
             .replace("__PAT__", "rgba(255,255,255,.3)" if is_dark(art("background")) else "rgba(0,0,0,.1)"))
     return mark_safe(f'<svg class="{css}" width="{int(size)}" height="{int(size)}" viewBox="{box}" aria-hidden="true">'
