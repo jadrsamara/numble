@@ -352,6 +352,9 @@ class GuestTests(TestCase):
 
 
 class LeaderboardTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+
     def test_fewer_tries_rank_higher(self):
         slow, fast = logged_in_client("slow"), logged_in_client("fast")
         game = start_game(slow, "easy")
@@ -361,6 +364,57 @@ class LeaderboardTests(TestCase):
         ranks = {lb.user.username: lb.rank for lb in Leaderboard.objects.filter(game_mode="easy")}
         self.assertEqual(ranks, {"fast": 1, "slow": 2})
         self.assertContains(self.client.get("/leaderboard/?game_mode=easy"), "fast")
+
+    def fill(self, count, tries=3, seconds=60):
+        """Put `count` won games on the easy leaderboard, ranks 1..count, all equally good."""
+        user = User.objects.create_user("filler", password=PASSWORD)
+        for rank in range(1, count + 1):
+            game = Game.objects.create_game(user=user, game_mode="easy", number="1234", expire_duration=15)
+            Game.objects.filter(pk=game.pk).update(number_of_tries=tries, game_won=True, game_completed=True,
+                                                   duration=datetime.timedelta(seconds=seconds + rank))
+            Leaderboard.objects.create_leaderboard_item(Game.objects.get(pk=game.pk), user, "easy", rank)
+
+    def ranks(self):
+        return [(e.rank, e.user.username) for e in Leaderboard.objects.filter(game_mode="easy").order_by("rank")]
+
+    def test_full_board_stays_at_20_when_a_better_game_arrives(self):
+        self.fill(20)
+        win(self.client, start_game(self.client, "easy"))
+        ranks = self.ranks()
+        self.assertEqual(len(ranks), 20)
+        self.assertEqual([r for r, _ in ranks], list(range(1, 21)))
+        self.assertEqual(ranks[0][1], "player1")
+
+    def test_board_already_at_21_is_trimmed_on_next_win(self):
+        self.fill(21)
+        game = start_game(self.client, "easy")
+        for _ in range(5):
+            guess(self.client, game, wrong(game.number))
+        win(self.client, game)  # 6 tries: too slow to make the board
+        ranks = self.ranks()
+        self.assertEqual([r for r, _ in ranks], list(range(1, 21)))
+        self.assertNotIn("player1", [u for _, u in ranks])
+
+    def test_middle_insert_shifts_the_rest_down(self):
+        self.fill(4)
+        Game.objects.filter(leaderboard__rank__gte=3).update(number_of_tries=5)  # board: 3, 3, 5, 5 tries
+        game = start_game(self.client, "easy")
+        for _ in range(3):
+            guess(self.client, game, wrong(game.number))
+        win(self.client, game)  # 4 tries
+        self.assertEqual(self.ranks(), [(1, "filler"), (2, "filler"), (3, "player1"), (4, "filler"), (5, "filler")])
+
+    def test_tie_keeps_earlier_entry_ahead(self):
+        self.fill(1, tries=1)
+        win(self.client, start_game(self.client, "easy"))
+        self.assertEqual(self.ranks(), [(1, "player1"), (2, "filler")])  # filler took 61s
+        player_game = Leaderboard.objects.get(user__username="player1").game
+        Game.objects.filter(leaderboard__user__username="filler").update(duration=player_game.duration)
+        other = logged_in_client("other")
+        game = start_game(other, "easy")
+        guess(other, game, wrong(game.number))
+        win(other, game)  # re-ranks the board
+        self.assertEqual(self.ranks(), [(1, "player1"), (2, "filler"), (3, "other")])
 
 
 class DuplicateGuessTests(TestCase):
@@ -441,6 +495,181 @@ class DuplicateGuessTests(TestCase):
                 scripts = "".join(re.findall(r"<script>(.*?)</script>", path.read_text(encoding="utf-8"), re.S))
                 code = "\n".join(line for line in scripts.splitlines() if not line.strip().startswith("//"))
                 self.assertIsNone(re.search(r"\b(let|const)\s", code))
+
+
+def set_start(game, minutes_ago, expires_in_minutes=15):
+    """Pretend the game started `minutes_ago` minutes ago (timestamps stored in UTC)."""
+    start = timezone.now() - datetime.timedelta(minutes=minutes_ago)
+    expire = start + datetime.timedelta(minutes=expires_in_minutes)
+    Game.objects.filter(pk=game.pk).update(date=start.date(), start_time=start.time(),
+                                           expire_date=expire.date(), expire_time=expire.time())
+
+
+def digits_not_in(number, count=4):
+    return "".join([d for d in "0123456789" if d not in number][:count])
+
+
+class GameLogicFixTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+
+    def test_2d_last_try_needs_both_numbers_to_win(self):
+        game = start_game(self.client, "2d")
+        for _ in range(6):
+            guess(self.client, game, wrong(game.number), wrong(game.number2))
+        guess(self.client, game, game.number, wrong(game.number2))
+        game.refresh_from_db()
+        self.assertTrue(game.game_completed)
+        self.assertFalse(game.game_won)
+        self.assertEqual(game.lose_reason, "No more tries left")
+        self.assertFalse(Leaderboard.objects.filter(game=game).exists())
+
+    def test_2d_last_try_with_both_numbers_wins(self):
+        game = start_game(self.client, "2d")
+        for _ in range(6):
+            guess(self.client, game, wrong(game.number), wrong(game.number2))
+        win(self.client, game)
+        game.refresh_from_db()
+        self.assertTrue(game.game_won)
+        self.assertEqual(game.number_of_tries, 7)
+
+    def test_2d_second_number_right_first_wrong_is_not_a_win(self):
+        game = start_game(self.client, "2d")
+        guess(self.client, game, wrong(game.number), game.number2)
+        game.refresh_from_db()
+        self.assertFalse(game.game_completed)
+
+    def test_forfeit_records_real_duration(self):
+        game = start_game(self.client, "easy")
+        set_start(game, minutes_ago=3)
+        self.client.post(f"/games/easy/{game.pk}/forfeit/")
+        game.refresh_from_db()
+        self.assertGreaterEqual(game.duration, datetime.timedelta(minutes=3))
+        self.assertLess(game.duration, datetime.timedelta(minutes=4))
+
+    def test_timeout_records_15_minutes_on_every_path(self):
+        paths = {
+            "submit": lambda g: guess(self.client, g, wrong(g.number)),
+            "view": lambda g: self.client.get(f"/games/easy/{g.pk}/"),
+            "start": lambda g: self.client.get("/games/easy/"),
+        }
+        for name, trigger in paths.items():
+            with self.subTest(path=name):
+                game = start_game(self.client, "easy")
+                set_start(game, minutes_ago=20)
+                trigger(game)
+                game.refresh_from_db()
+                self.assertTrue(game.game_completed)
+                self.assertEqual(game.lose_reason, "Timed out")
+                self.assertEqual(game.duration, datetime.timedelta(minutes=15))
+
+    def test_timeout_across_midnight(self):
+        game = start_game(self.client, "easy")
+        start = datetime.datetime(2026, 1, 1, 23, 55, tzinfo=datetime.timezone.utc)
+        expire = start + datetime.timedelta(minutes=15)
+        Game.objects.filter(pk=game.pk).update(date=start.date(), start_time=start.time(),
+                                               expire_date=expire.date(), expire_time=expire.time())
+        self.client.get(f"/games/easy/{game.pk}/")
+        game.refresh_from_db()
+        self.assertEqual(game.duration, datetime.timedelta(minutes=15))
+
+    def test_expired_game_is_replaced_by_a_fresh_one(self):
+        for mode in ["easy", "medium", "hard", "blind", "2d"]:
+            with self.subTest(mode=mode):
+                old = start_game(self.client, mode)
+                set_start(old, minutes_ago=20)
+                new = start_game(self.client, mode)
+                self.assertNotEqual(new.pk, old.pk)
+                self.assertFalse(new.game_completed)
+                old.refresh_from_db()
+                self.assertEqual(old.lose_reason, "Timed out")
+                self.client.post(f"/games/{mode}/{new.pk}/forfeit/")
+
+    def test_unexpired_game_is_still_resumed(self):
+        game = start_game(self.client, "easy")
+        set_start(game, minutes_ago=10)
+        self.assertEqual(start_game(self.client, "easy").pk, game.pk)
+
+    def test_expired_daily_is_still_todays_only_daily(self):
+        daily = start_game(self.client, "daily")
+        set_start(daily, minutes_ago=20)
+        Game.objects.filter(pk=daily.pk).update(date=timezone.now().date())
+        again = start_game(self.client, "daily")
+        self.assertEqual(again.pk, daily.pk)
+        again.refresh_from_db()
+        self.assertEqual(again.lose_reason, "Timed out")
+
+    def test_blind_hint_shows_digit_count_after_a_guess(self):
+        game = start_game(self.client, "blind")
+        response = guess(self.client, game, digits_not_in(game.number))
+        self.assertContains(response, "<span>4 wrong</span>", html=False)
+
+
+class InputAndLoginFixTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+
+    def test_bad_guess_input_is_rejected_without_using_a_try(self):
+        game = start_game(self.client, "easy")
+        bad_inputs = [
+            {"input_cell0": "1", "input_cell1": "2", "input_cell2": "3"},  # missing cell
+            {f"input_cell{i}": "12" for i in range(4)},
+            {f"input_cell{i}": "" for i in range(4)},
+            {f"input_cell{i}": "a" for i in range(4)},
+            {f"input_cell{i}": "-" for i in range(4)},
+        ]
+        for data in bad_inputs:
+            with self.subTest(data=data):
+                response = self.client.post(f"/games/easy/{game.pk}/submit/", data)
+                self.assertEqual(response.status_code, 400)
+        game.refresh_from_db()
+        self.assertEqual(game.number_of_tries, 0)
+
+    def test_bad_2d_vertical_input_is_rejected(self):
+        game = start_game(self.client, "2d")
+        data = {f"input_cell{i}": "1" for i in range(4)}
+        data.update({f"input_cell2_{i}": "x" for i in range(4)})
+        self.assertEqual(self.client.post(f"/games/2d/{game.pk}/submit/", data).status_code, 400)
+
+    def test_arabic_indic_digits_are_read_as_digits(self):
+        game = start_game(self.client, "easy")
+        arabic = "٠١٢٣٤٥٦٧٨٩"
+        digits = digits_not_in(game.number)
+        guess(self.client, game, "".join(arabic[int(d)] for d in digits))
+        game.refresh_from_db()
+        self.assertEqual(game.tries["try1"], digits)
+
+    def test_login_with_email_any_case(self):
+        for login in ["player1@example.com", "PLAYER1@Example.com"]:
+            with self.subTest(login=login):
+                client = Client()
+                response = client.post("/login/done/", {"username": login, "password": PASSWORD})
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(int(client.session["_auth_user_id"]), User.objects.get(username="player1").pk)
+
+    def test_login_with_email_and_wrong_password_fails(self):
+        response = Client().post("/login/done/", {"username": "player1@example.com", "password": "nope"})
+        self.assertContains(response, "incorrect")
+
+    def test_login_with_missing_fields_shows_error(self):
+        response = Client().post("/login/done/", {})
+        self.assertContains(response, "incorrect")
+
+
+class FrontEndFixTests(TestCase):
+    def test_page_markup(self):
+        page = Client().get("/").content.decode()
+        self.assertEqual(page.count("<html"), 1)
+        self.assertIn("window.navigation?.addEventListener", page)
+
+    def test_last_digit_cell_does_not_throw(self):
+        client = logged_in_client()
+        for mode in ["easy", "blind"]:
+            with self.subTest(mode=mode):
+                game = start_game(client, mode)
+                page = client.get(f"/games/{mode}/{game.pk}/").content.decode()
+                self.assertNotIn("this.nextElementSibling.focus()", page)
+                self.assertIn("this.nextElementSibling?.focus()", page)
 
 
 # ---------- theme ----------

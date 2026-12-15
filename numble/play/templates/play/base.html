@@ -36,9 +36,6 @@
     <meta property="og:url" content="https://numble.one" />
     <meta property="og:image:url" content="{% static 'play/images/thumb.png' %}?v=0.0.1" />
     <meta property="og:description" content="Numble.One (نمبل) is a number guessing game like Wordle, offering normal play with visual hints, blind play, and daily challenges. Test your mind with visual cues and addictive gameplay!" />
-    <html xmlns="http://www.w3.org/1999/xhtml"
-      xmlns:og="http://ogp.me/ns#"
-      xmlns:fb="https://www.facebook.com/2008/fbml">
     <!-- others -->
     <link rel="stylesheet" href="{% static 'play/css/style.css' %}?v=0.0.4">
     <link rel="stylesheet" href="{% static 'play/css/game.css' %}?v=0.0.3">
@@ -170,7 +167,8 @@
             target.style.display = "none";
         }, timeout);
     };
-    navigation.addEventListener('navigate', () => {
+    // the Navigation API is missing in some browsers; they just skip the loading spinner
+    window.navigation?.addEventListener('navigate', () => {
         animateDisplay(document.querySelector('.loading_container'), 'show', 'block', 2000)
     });
 </script>
