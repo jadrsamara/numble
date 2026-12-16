@@ -14,7 +14,6 @@ from collections import Counter
 import os
 import random as _random
 import datetime
-import logging
 import re
 import requests
 import json
@@ -23,6 +22,7 @@ import newrelic.agent
 from secrets import token_urlsafe
 
 
+from custom_log_handler import log_event
 from .models import (Achievement, Avatar, Challenge, Follow, Game, Leaderboard, PastDaily, Reaction, Streak, ResetPassword, new_reactions,
                      counted_games, current_streak, dailies_won, friend_ids)
 from . import achievements, avatars
@@ -60,7 +60,12 @@ LEADERBOARD_SIZE = 20
 game_modes = ['easy', 'medium', 'hard', 'daily', 'blind', '2d']
 
 
-request_logger = logging.getLogger("django")
+def game_details(game):
+    return {
+        "game": game.pk, "mode": game.game_mode, "player": game.user.username, "tries": game.number_of_tries, "won": game.game_won,
+        "seconds": round(game.duration.total_seconds()) if game.duration else None, "lose_reason": game.lose_reason,
+        "challenge": Challenge.objects.filter(game=game).exists(),
+    }
 
 
 # --- Home ---
@@ -199,11 +204,9 @@ def signup_done_view(request):
         last_name=request.POST["lastname"],
     )
 
-    logger_message = 'New user created'
-    request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
-
     if user is not None:
         login(request, user)
+        log_event(request, 'New user created', 'signup')
         return HttpResponseRedirect(reverse(base_reverse))
     else:
         return render(
@@ -247,6 +250,7 @@ def login_done_view(request):
     if user is not None:
         login(request, user)
     else:
+        log_event(request, 'Failed login', 'login_failed')
         template_name = "play/regestration/login.html"
         return render(
             request,
@@ -256,8 +260,7 @@ def login_done_view(request):
             },
         )
 
-    logger_message = 'New user login'
-    request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+    log_event(request, 'New user login', 'login')
     return HttpResponseRedirect(next_page)
 
 
@@ -307,8 +310,7 @@ def edit_profile_view(request):
     if new_password:
         update_session_auth_hash(request, user)  # keep this session logged in
 
-    logger_message = 'User profile edited'
-    request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+    log_event(request, 'User profile edited', 'profile_edited')
     return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": user.username}))
 
 
@@ -322,6 +324,7 @@ def avatar_view(request):
         if parts is None:
             return HttpResponseBadRequest()
         Avatar.objects.update_or_create(user=request.user, defaults={"parts": parts})
+        log_event(request, 'Avatar saved', 'avatar_saved')
         return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": request.user.username}))
 
     current = getattr(getattr(request.user, "avatar", None), "parts", avatars.DEFAULT)
@@ -363,6 +366,7 @@ def looks_view(request):
         if parts is None or not avatars.looks(request.user, earned)["room"]:
             return HttpResponseBadRequest()
         request.user.looks.get_or_create(parts=parts)
+        log_event(request, 'Look saved', 'look_saved')
     return render(request, "play/avatar_looks.html", {"looks": avatars.looks(request.user, earned)})
 
 
@@ -449,7 +453,9 @@ def follow_view(request, username):
     if other == request.user or other.username == 'Anonymous':
         return HttpResponseBadRequest()
     follow, created = Follow.objects.get_or_create(follower=request.user, following=other)
-    if not created:
+    if created:
+        log_event(request, 'Player followed', 'followed', player=username)
+    else:
         follow.delete()
     return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": username}))
 
@@ -538,6 +544,7 @@ def clap_view(request):
         reaction.delete()
     else:
         Reaction.objects.update_or_create(user=request.user, **{kind: target}, defaults={"emoji": emoji, "seen": False})
+        log_event(request, 'Reaction sent', 'reacted', emoji=emoji, on=kind, player=target.user.username)
     item = {"user": target.user, "clap": (kind, target.pk)}
     add_reactions([item], request.user)
     return render(request, "play/clap.html", {"item": item, "emojis": Reaction.EMOJIS})
@@ -696,6 +703,7 @@ def challenge_view(request, game_id):
         else:
             game = Game.objects.create_game(request.user, original.game_mode, original.number, GAME_TIMEOUT)
         Challenge.objects.create(original=original, game=game)
+        log_event(request, 'Challenge accepted', 'challenge_accepted', mode=game.game_mode, game=game.pk, player=original.user.username)
     return open_game(game)
 
 
@@ -704,6 +712,13 @@ def puzzle_original(game_id):
     game = get_object_or_404(Game, pk=game_id, game_completed=True, game_mode__in=CHALLENGE_MODES)
     challenge = Challenge.objects.filter(game=game).select_related("original").first()
     return challenge.original if challenge else game
+
+
+@login_required(login_url='/login/')
+def challenge_shared_view(request, game_id):
+    """Called when a player presses the button that shares a challenge, only to count it."""
+    log_event(request, 'Challenge shared', 'challenge_shared', game=game_id)
+    return HttpResponse(status=204)
 
 
 @login_required(login_url='/login/')
@@ -744,6 +759,7 @@ def past_daily_view(request, day):
     number = ''.join(str(n) for n in generate_numbers_by_seed(int(day.strftime('%Y%m%d')), number_of_digits=4))
     game = Game.objects.create_game(request.user, 'past', number, GAME_TIMEOUT)
     PastDaily.objects.create(game=game, day=day)
+    log_event(request, 'Past daily opened', 'past_daily_opened', game=game.pk, day=str(day))
     return open_game(game)
 
 
@@ -765,8 +781,7 @@ def time_out_if_expired(game, request):
     game.game_won = False
     game.save()
 
-    logger_message = f'{game.game_mode} game lost'
-    request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+    log_event(request, f'{game.game_mode} game lost', 'game_timed_out', **game_details(game))
     return True
 
 
@@ -838,45 +853,21 @@ def game_won_options(game: Game, user: User, game_mode: str, request):
 
         if streak == None:
             streak = Streak.objects.create_streak(user=user)
-            logger_message = 'player has no streak '+str({
-                "user": str(user),
-                "streak": streak.streak,
-                "streak.date": str(streak.date),
-                "current date": str(timezone.now().date())
-            })
-            request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+            log_event(request, 'player has no streak', 'streak_started', streak=streak.streak)
             return
 
         if streak.date == timezone.now().date():
-            logger_message = 'player has extended their streak '+str({
-                "user": str(user),
-                "streak": streak.streak,
-                "streak.date": str(streak.date),
-                "current date": str(timezone.now().date())
-            })
-            request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+            log_event(request, 'player has extended their streak', 'streak_extended', streak=streak.streak + 1)
             streak.date = timezone.now().date() + timezone.timedelta(days=1)
             streak.streak = F("streak") + 1
             streak.save()
             return
 
         if streak.date - timezone.timedelta(days=1) >= timezone.now().date():
-            logger_message = 'no action, player already has a streak for today '+str({
-                "user": str(user),
-                "streak": streak.streak,
-                "streak.date": str(streak.date),
-                "current date": str(timezone.now().date())
-            })
-            request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+            log_event(request, 'no action, player already has a streak for today', 'streak_unchanged', streak=streak.streak)
             return
         
-        logger_message = 'reset streak to 1 '+str({
-            "user": str(user),
-            "streak": streak.streak,
-            "streak.date": str(streak.date),
-            "current date": str(timezone.now())
-        })
-        request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+        log_event(request, 'reset streak to 1', 'streak_reset', streak=1, lost=streak.streak)
         streak.date = timezone.now() + timezone.timedelta(days=1)
         streak.streak = 1
         streak.save()
@@ -923,8 +914,7 @@ def game_forfeit_view(request, game_mode, game_id):
 
     game.save()
 
-    logger_message = f'{game.game_mode} game lost'
-    request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+    log_event(request, f'{game.game_mode} game lost', 'game_finished', **game_details(game))
 
     return htmx_game_submit(request, game, new_badges=award_if_player(user, game))
 
@@ -1039,6 +1029,9 @@ def game_submit_view(request, game_mode, game_id):
         game.tries2[f"try{game.number_of_tries}"] = new_number2_try
         won = won and game.number2 == new_number2_try
 
+    if game.number_of_tries == 1:
+        log_event(request, 'First guess made', 'game_started', **game_details(game))
+
     if game.number_of_tries >= GAME_TRIES_LIMIT[game_mode] or won:
         game.game_completed = True
         game.finish_time = timezone.now()
@@ -1048,12 +1041,10 @@ def game_submit_view(request, game_mode, game_id):
             game.game_won = True
             if not for_fun(game):
                 game_won_options(game, user, game_mode, request)
-            logger_message = f'{game.game_mode} game won'
-            request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+            log_event(request, f'{game.game_mode} game won', 'game_finished', **game_details(game))
         else:
             game.lose_reason = 'No more tries left'
-            logger_message = f'{game.game_mode} game lost'
-            request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
+            log_event(request, f'{game.game_mode} game lost', 'game_finished', **game_details(game))
     
     game.save()
 
@@ -1309,8 +1300,8 @@ def send_reset_password_email(email, username, token, request):
     )
 
     sent = response.status_code == 200
-    logger_message = f'password reset email for {username}: {"sent" if sent else "failed"}, {response.status_code}'
-    request_logger.log(logging.INFO if sent else logging.WARNING, logger_message, extra={'request': request, "logger_message": logger_message})
+    log_event(request, f'password reset email for {username}: {"sent" if sent else "failed"}, {response.status_code}',
+              'password_reset_requested', sent=sent, player=username)
     return sent
 
 

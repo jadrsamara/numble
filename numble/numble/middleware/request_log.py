@@ -6,8 +6,12 @@ import socket
 import time
 import json
 import logging
+import re
+import uuid
 
-from custom_log_handler import REDACTED, SENSITIVE_NAME_RE, redact_url, redact_fields, hash_identifier
+from django.conf import settings
+
+from custom_log_handler import REDACTED, SENSITIVE_NAME_RE, redact_url, redact_fields, hash_identifier, is_bot, page_opened
 
 request_logger = logging.getLogger("django")
 
@@ -20,6 +24,11 @@ class RequestLogMiddleware:
     def __call__(self, request):
         start_time = time.monotonic()
 
+        # a random id per browser, so guests can be counted and told apart
+        visitor = request.COOKIES.get("visitor", "")
+        request.new_visitor = not re.fullmatch(r"[0-9a-f]{32}", visitor)
+        request.visitor = uuid.uuid4().hex if request.new_visitor else visitor
+
         # request passes on to controller
         response = self.get_response(request)
 
@@ -28,6 +37,10 @@ class RequestLogMiddleware:
         except AttributeError:
             response.status_code = 500
             response.reason_phrase = 'Internal Server Error'
+
+        if request.new_visitor and not is_bot(request):
+            response.set_cookie("visitor", request.visitor, max_age=settings.SESSION_COOKIE_AGE, httponly=True,
+                                samesite="Lax", secure=settings.SESSION_COOKIE_SECURE)
 
         full_path = redact_url(request.get_full_path())
 
@@ -76,7 +89,8 @@ class RequestLogMiddleware:
             log_data["run_time"] = 'no response'
 
         # request_logger.info(msg=log_data["request"]+'&'+json.dumps(log_data))
-        request_logger.info(msg=log_data["request"], extra={'parsed_request': parsed_request, 'log_data': log_data, 'request_log': True})
+        request_logger.info(msg=log_data["request"], extra={
+            'request': request, 'parsed_request': parsed_request, 'log_data': log_data, 'request_log': True, 'stats': page_opened(request, response)})
 
         return response
 
