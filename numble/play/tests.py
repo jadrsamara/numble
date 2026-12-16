@@ -1031,6 +1031,18 @@ class SocialTests(TestCase):
         self.assertContains(Client().get("/user/alice/followers/"), "No followers yet.")
         self.assertEqual(Client().get("/user/nobody/followers/").status_code, 404)
 
+    def test_new_followers_come_first_and_are_marked_once(self):
+        def rows(client):
+            return [(p["user"].username, p["new"]) for p in client.get("/user/bobby/followers/").context["people"]]
+
+        self.alice.post("/user/bobby/follow/")
+        self.assertEqual(rows(self.bob), [("alice", True)])
+        for name in ["zoe", "carol"]:
+            logged_in_client(name).post("/user/bobby/follow/")
+        self.assertEqual(rows(self.alice), [("carol", False), ("zoe", False), ("alice", False)])  # only bobby sees what's new to him
+        self.assertEqual(rows(self.bob), [("carol", True), ("zoe", True), ("alice", False)])
+        self.assertNotContains(self.bob.get("/user/bobby/followers/"), "nb-fresh")
+
     def test_new_follower_marker_until_seen(self):
         self.follow(self.alice, "bobby")
         self.assertContains(self.bob.get("/play/"), 'title="New followers">1<')
@@ -1688,6 +1700,26 @@ class ClapTests(TestCase):
 
     def clap(self, client, **target):
         return client.post("/feed/clap/", target)
+
+    def test_new_reactions_come_first_and_are_marked_once(self):
+        def rows():
+            return [(i["clap"], [f"{r.emoji} {r.user.username}" for r in i["new"]]) for i in self.bob.get("/feed/").context["items"]]
+
+        second = start_game(self.bob, "medium")
+        win(self.bob, second)
+        carol = logged_in_client("carol")
+        self.clap(self.alice, game=second.pk)
+        self.bob.get("/feed/")
+        Game.objects.filter(pk=self.game.pk).update(date=timezone.now().date() - datetime.timedelta(days=40))  # shown however old
+        self.clap(self.alice, game=self.game.pk)
+        self.clap(carol, game=self.game.pk, emoji="🔥")
+        badge = Achievement.objects.filter(user__username="bobby").first()
+        self.clap(carol, achievement=badge.pk)
+
+        self.assertEqual(rows(), [(("achievement", badge.pk), ["👏 carol"]),
+                                  (("game", self.game.pk), ["👏 alice", "🔥 carol"]), (("game", second.pk), [])])
+        self.assertTrue(all(not new for _, new in rows()))  # seen now
+        self.assertNotContains(self.bob.get("/feed/"), "nb-fresh")
 
     def test_clap_a_game_and_a_badge_then_take_it_back(self):
         self.assertContains(self.alice.get("/feed/"), 'hx-post="/feed/clap/"')

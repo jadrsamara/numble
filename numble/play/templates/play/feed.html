@@ -13,7 +13,7 @@
     {% endif %}
     <div class="fd-list">
         {% for item in items %}
-        <div class="fd-item">
+        <div class="fd-item{% if item.new %} nb-fresh{% endif %}">
             <a class="fd-avatar" href="{% url 'play:user_profile' item.user.username %}">{% avatar item.user 40 "👤" %}</a>
             <div class="fd-body">
                 <div>
@@ -27,6 +27,7 @@
                     {% else %}<small class="text-body-secondary">· {{ item.game.lose_reason }}</small>{% endif %}
                     {% endif %}
                 </div>
+                {% if item.new %}<div><span class="nb-count ms-0">New</span> {% for r in item.new %}{{ r.emoji }} <b>{{ r.user.username }}</b>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
                 <div class="fd-meta">
                     <small title="{{ item.when }}">{{ item.when|timesince }} ago</small>
                     {% include "play/clap.html" %}
