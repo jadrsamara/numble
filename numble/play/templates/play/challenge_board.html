@@ -12,7 +12,8 @@
 
     {% if played %}
     <button type="button" class="btn_ orange nb-share" data-link="{{ link }}"
-        onclick="var b = this, t = '⚔️ Can you beat me at Numble? Same puzzle: ' + b.dataset.link;
+        onclick="fetch('{% url 'play:challenge_shared_view' original.pk %}');
+                 var b = this, t = '⚔️ Can you beat me at Numble? Same puzzle: ' + b.dataset.link;
                  if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({text: t}).catch(function () {});
                  else navigator.clipboard.writeText(t).then(function () { b.textContent = '✓ Link copied'; });">🔗 Send the challenge</button>
     {% else %}

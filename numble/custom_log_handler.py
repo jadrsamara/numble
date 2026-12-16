@@ -7,6 +7,9 @@ import json
 import gzip
 
 from io import BytesIO
+from urllib.parse import urlsplit
+
+from django.urls import Resolver404, resolve
 
 # Configuration for New Relic
 NEW_RELIC_API_KEY = os.environ['NEW_RELIC_API_KEY']
@@ -42,6 +45,69 @@ def hash_identifier(value):
     if not value or value == '-':
         return '-'
     return hashlib.sha256(value.encode('utf-8')).hexdigest()[:12]
+
+
+# --- Stats: who did what, as plain fields on every log line ---
+
+# anything that isn't a browser, or says it's a bot ("Cubot" is a phone brand)
+BOT_RE = re.compile(r'^(?!mozilla/)|(?<!cu)bot|crawl|spider|http|headless', re.IGNORECASE)
+
+
+def is_bot(request):
+    return bool(BOT_RE.search(request.META.get('HTTP_USER_AGENT', '')))
+
+
+def page_name(match):
+    return (match.url_name or '').removesuffix('_view')
+
+
+def visit_info(request):
+    """The visitor, and the page they are on."""
+    meta, user, match = request.META, getattr(request, 'user', None), getattr(request, 'resolver_match', None)
+    member = user is not None and user.is_authenticated
+    return {
+        "client_ip": meta.get('HTTP_X_FORWARDED_FOR', meta.get('REMOTE_ADDR', '')).split(',')[0],
+        "username": user.username if member else 'guest',
+        "user_id": user.pk if member else None,  # stays the same when the username changes
+        "visitor": getattr(request, 'visitor', None),  # same browser, logged in or not
+        "new_visitor": getattr(request, 'new_visitor', None),
+        "country": meta.get('HTTP_X_VERCEL_IP_COUNTRY'),
+        "device": 'phone' if 'Mobile' in meta.get('HTTP_USER_AGENT', '') else 'computer',
+        "bot": is_bot(request),
+        "live": meta.get('HTTP_HOST', '').endswith(os.environ['DOMAIN']),  # False on previews
+        "page": page_name(match) if match else None,
+        "mode": match.kwargs.get('game_mode') if match else None,
+    }
+
+
+# not counted as pages opened: everyone lands on these
+UNCOUNTED_PAGES = {'index', 'signup', 'signup_done', 'health'}
+
+
+def page_opened(request, response):
+    """The page_opened event for a page a person opened, and where they came from. Empty for anything else."""
+    match = request.resolver_match
+    if (request.method != 'GET' or response.status_code != 200 or 'HTTP_HX_REQUEST' in request.META
+            or is_bot(request) or page_name(match) in UNCOUNTED_PAGES):
+        return {}
+    came_from = urlsplit(request.META.get('HTTP_REFERER', ''))
+    from_page = None
+    if came_from.netloc == request.get_host():
+        try:
+            from_page = page_name(resolve(came_from.path))
+        except Resolver404:
+            pass
+    return {
+        "event": "page_opened",
+        "from_page": from_page,
+        "from_site": came_from.netloc if came_from.netloc not in ('', request.get_host()) else None,
+        "themes_off": bool(request.COOKIES.get('no_themes')),
+    }
+
+
+def log_event(request, message, event, **details):
+    """Log something a visitor did. In New Relic: FROM Log SELECT count(*) WHERE event = '...' FACET any detail."""
+    logging.getLogger("django").info(message, extra={"request": request, "logger_message": message, "stats": {"event": event, **details}})
 
 
 class NewRelicLogHandler(logging.Handler):
@@ -97,6 +163,8 @@ class NewRelicLogHandler(logging.Handler):
             "logger.message": logger_message,
             "logger": json.dumps(logger_data),
             "request": parsed_request,
+            **(visit_info(request) if is_wsgi_request else {}),
+            **getattr(record, 'stats', {}),
         }]
 
         log_data_json = json.dumps(log_data)
@@ -113,10 +181,10 @@ class NewRelicLogHandler(logging.Handler):
         }
 
         try:
-            response = requests.post(self.log_api_url, headers=headers, data=compressed_data)
+            response = requests.post(self.log_api_url, headers=headers, data=compressed_data, timeout=2)
             if response.status_code != 202:
                 print(f'Failed to send logs: {response.status_code}')
                 print(response.text)
-        except requests.exceptions.ConnectionError as e:
+        except requests.exceptions.RequestException as e:
             print(e)
 

@@ -9,6 +9,7 @@ import json
 import logging
 import random
 import re
+from contextlib import contextmanager
 from unittest import mock
 
 from django.contrib.auth.models import User
@@ -1667,6 +1668,108 @@ class LogRedactionTests(TestCase):
             self.assertNotIn(secret, everything)
         for session in Session.objects.all():
             self.assertNotIn(session.session_key, everything)
+
+
+BROWSER = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/159.0.0.0 Mobile Safari/537.36"
+
+
+@contextmanager
+def new_relic():
+    """Yields a list that fills with the log lines sent to New Relic."""
+    lines = []
+    handler = NewRelicLogHandler(api_key="k", log_api_url="http://newrelic.invalid")
+    handler.setFormatter(logging.Formatter("{asctime} {levelname} {message}", style="{"))
+
+    def fake_post(url, headers=None, data=None, timeout=None, **kwargs):
+        if "newrelic" in url:
+            assert timeout, "a hanging New Relic must not hang the site"
+            lines.extend(json.loads(gzip.decompress(data)))
+            return mock.Mock(status_code=202)
+        return mock.Mock(status_code=200)
+
+    logging.getLogger("django").addHandler(handler)
+    try:
+        with mock.patch("requests.post", side_effect=fake_post):
+            yield lines
+    finally:
+        logging.getLogger("django").removeHandler(handler)
+
+
+class StatsLogTests(TestCase):
+    def browser(self, **headers):
+        return Client(headers={"user-agent": BROWSER, "x-forwarded-for": "1.2.3.4, 5.6.7.8", "x-vercel-ip-country": "LB", "host": "localhost", **headers})
+
+    def events(self, lines, name=None):
+        return [line for line in lines if "event" in line and name in (None, line["event"])]
+
+    def test_every_line_says_who(self):
+        with new_relic() as lines:
+            client = self.browser()
+            signup(client, "player1")
+            client.get("/nothing-here/")
+            client.post("/login/done/", {"username": "player1", "password": "wrong"})
+        self.assertGreater(len(lines), 4)
+        for line in lines:
+            self.assertEqual((line["client_ip"], line["country"], line["device"], line["bot"]), ("1.2.3.4", "LB", "phone", False))
+            self.assertEqual(line["visitor"], client.cookies["visitor"].value)
+        joined, = self.events(lines, "signup")
+        self.assertEqual((joined["username"], joined["user_id"]), ("player1", User.objects.get(username="player1").pk))
+        self.assertEqual(len(self.events(lines, "login_failed")), 1)
+
+    def test_pages_opened(self):
+        client = self.browser()
+        with new_relic() as lines:
+            for path in ("/", "/signup/", "/health/", "/nothing-here/", "/games/easy/"):
+                client.get(path)
+            self.assertEqual(self.events(lines), [])
+            client.get("/play/", headers={"referer": "http://localhost/"})
+            client.get("/leaderboard/", headers={"referer": "https://www.google.com/"})
+            client.get("/leaderboard/", headers={"hx-request": "true"})
+            opened = self.events(lines)
+        self.assertEqual([(e["event"], e["page"], e["from_page"], e["from_site"]) for e in opened],
+                         [("page_opened", "play", "index", None), ("page_opened", "leaderboard", None, "www.google.com")])
+
+    def test_bots_are_marked_and_get_no_cookie(self):
+        for agent in ("", "curl/8", "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)"):
+            client = self.browser(**{"user-agent": agent})
+            with new_relic() as lines:
+                client.get("/play/")
+            self.assertTrue(all(line["bot"] for line in lines))
+            self.assertEqual(self.events(lines), [])
+            self.assertNotIn("visitor", client.cookies)
+
+    def test_a_visitor_keeps_their_id(self):
+        client = self.browser()
+        client.get("/play/")
+        first = client.cookies["visitor"].value
+        client.get("/play/")
+        self.assertEqual(client.cookies["visitor"].value, first)
+        client.cookies["visitor"] = "made-up"
+        client.get("/play/")
+        self.assertRegex(client.cookies["visitor"].value, "^[0-9a-f]{32}$")
+
+    def test_a_game_from_first_guess_to_win(self):
+        client = self.browser()
+        signup(client, "player1")
+        game = start_game(client, "easy")
+        with new_relic() as lines:
+            for number in (game.number[::-1], game.number):
+                client.post(f"/games/easy/{game.pk}/submit/", {f"input_cell{i}": d for i, d in enumerate(number)})
+        started, = self.events(lines, "game_started")
+        finished, = self.events(lines, "game_finished")
+        self.assertEqual((started["mode"], started["tries"], started["game"]), ("easy", 1, game.pk))
+        self.assertEqual((finished["won"], finished["tries"], finished["player"], finished["challenge"]), (True, 2, "player1", False))
+        self.assertEqual(self.events(lines, "streak_started")[0]["streak"], 1)
+
+    def test_social_events(self):
+        signup(self.browser(), "player1")
+        client = self.browser()
+        signup(client, "player2")
+        with new_relic() as lines:
+            client.post("/user/player1/follow/")
+            client.post("/user/player1/follow/")  # unfollow
+            self.assertEqual(client.get("/challenge/1/shared/").status_code, 204)
+        self.assertEqual([e["event"] for e in self.events(lines)], ["followed", "challenge_shared"])
 
 
 # ---------- seasonal and holiday events ----------

@@ -27,6 +27,10 @@
       "dest": "/static/$1.xml"
     },
     {
+      "src": "/robots.txt",
+      "dest": "/static/robots.txt"
+    },
+    {
       "src": "/(.*).webmanifest",
       "dest": "/static/$1.webmanifest"
     },
