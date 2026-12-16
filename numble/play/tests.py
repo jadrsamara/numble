@@ -871,6 +871,15 @@ class AvatarTests(TestCase):
         self.assertNotContains(page, 'type="radio" name="hat"')
         self.assertContains(page, '<input type="hidden" name="hat" value="cowboy">', html=False)
 
+    def test_face_shape(self):
+        self.assertContains(self.client.get("/account/avatar/?tab=face"), "Face shape")
+        self.save(face_shape="slim")
+        slim = Avatar.objects.get(user=self.user).parts
+        self.assertEqual(slim["face_shape"], "slim")
+        regular = {slot: key for slot, key in slim.items() if slot != "face_shape"}  # an avatar saved before shapes existed
+        self.assertIn("scale(0.87 1)", avatars.svg(slim, 64))
+        self.assertNotIn("scale(0.87 1)", avatars.svg(regular, 64))
+
     def test_randomize_uses_only_unlocked_parts(self):
         for _ in range(30):
             parts = avatars.randomize(set())

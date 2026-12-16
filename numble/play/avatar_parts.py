@@ -138,6 +138,7 @@ PARTS = {
         "alien": ("Alien", [(0, "#c8ffb0"), (1, "#4caf50")], ("medium_wins", "gold")),
         "chrome": ("Chrome", [(0, "#ffffff"), (.45, "#b8c2cc"), (.55, "#8794a1"), (1, "#dfe6ec")], ("veteran", "silver")),
     },
+    "face_shape": {"regular": ("Regular", 1, None), "slim": ("Slim", .87, None)},  # how wide the head is drawn
     "hair": {
         "short": ("Short", f'<path d="{SHORT}"/>', None),
         "side_part": ("Side part", '<path d="M18.5 27Q17 11 32 11Q47 11 45.5 26Q44 16 31 17Q25 18 21.5 22Q19.5 24 18.5 27Z"/>', None),
@@ -293,7 +294,7 @@ PARTS = {
     },
     "top": {
         "tshirt": ("T-shirt", '<path d="M26 47Q32 52 38 47" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1.5"/>', None),
-        "vneck": ("V-neck", '<path d="M27 47L32 53L37 47Z" fill="__SKIN__"/>', None),
+        "vneck": ("V-neck", '<path d="M27 44V47L32 53L37 47V44Z" fill="__SKIN__"/>', None),
         "tank": ("Tank top", '<path d="M8 64Q8 49 18 48L22 64ZM56 64Q56 49 46 48L42 64Z" fill="__SKIN__"/><path d="M26 47Q32 54 38 47Z" fill="__SKIN__"/>', None),
         "striped": ("Striped", '<g fill="#fff" fill-opacity=".55"><rect x="8" y="52" width="48" height="2.5"/><rect x="8" y="57" width="48" height="2.5"/>'
                     '<rect x="8" y="62" width="48" height="2.5"/></g><path d="M26 47Q32 52 38 47" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1.5"/>', None),
@@ -633,12 +634,12 @@ PARTS["background"].update({
 COLOR_SLOTS = {"background", "skin", "hair_color", "eye_color", "top_color"}
 # editor tabs: (key, label, slots)
 GROUPS = [("hair", "Hair", ["hair", "hair_color"]), ("brows", "Brows", ["brows"]), ("eyes", "Eyes", ["eyes", "eye_color"]),
-          ("mouth", "Mouth", ["mouth"]), ("skin", "Skin", ["skin"]), ("face", "Face", ["face"]),
+          ("mouth", "Mouth", ["mouth"]), ("skin", "Skin", ["skin"]), ("face", "Face", ["face_shape", "face"]),
           ("clothes", "Clothes", ["top", "top_color"]), ("neck", "Neck", ["neck"]), ("earrings", "Earrings", ["earrings"]),
           ("glasses", "Glasses", ["glasses"]), ("hat", "Hat", ["hat"]), ("pet", "Pet", ["pet"]),
           ("background", "Background", ["background", "pattern"])]
 # what each editor thumbnail zooms in on
-FOCUS = {"brows": "16 14 32 32", "eyes": "17 17 30 30", "mouth": "20 23 24 24", "glasses": "13 11 38 38", "face": "12 14 40 40",
+FOCUS = {"brows": "16 14 32 32", "eyes": "17 17 30 30", "mouth": "20 23 24 24", "glasses": "13 11 38 38", "face": "12 14 40 40", "face_shape": "8 6 48 48",
          "earrings": "10 18 44 30", "neck": "14 32 36 32", "pet": "2 35 30 30", "top": "4 30 56 34"}
 
 
