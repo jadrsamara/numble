@@ -74,7 +74,6 @@ def visit_info(request):
         "country": meta.get('HTTP_X_VERCEL_IP_COUNTRY'),
         "device": 'phone' if 'Mobile' in meta.get('HTTP_USER_AGENT', '') else 'computer',
         "bot": is_bot(request),
-        "live": meta.get('HTTP_HOST', '').endswith(os.environ['DOMAIN']),  # False on previews
         "page": page_name(match) if match else None,
         "mode": match.kwargs.get('game_mode') if match else None,
     }
@@ -147,6 +146,7 @@ class NewRelicLogHandler(logging.Handler):
 
         log_data = [{
             "application": os.environ["NEW_RELIC_APP_NAME"],
+            "site": os.environ.get("VERCEL_ENV", "other"),  # the website is "production"; Vercel previews are "preview"
             "debug_mode": os.environ.get("DEBUG", "").strip().lower() in ("1", "true", "yes", "on"),
             "level": record.levelname.lower(),
             "timestamp": record.created,
