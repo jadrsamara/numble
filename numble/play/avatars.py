@@ -80,10 +80,17 @@ def svg(parts, size, box="0 0 64 64", css="avatar"):
     def paint(slot):
         value = art(slot)
         if isinstance(value, list):  # gradient stops
-            defs.append(f'<linearGradient id="av{uid}{slot}" x1="0" y1="0" x2="0" y2="1">'
+            # skin is several pieces (face, ears, neck, open collars): one shade runs down the face and on through them
+            span = 'gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="42"' if slot == "skin" else 'x1="0" y1="0" x2="0" y2="1"'
+            defs.append(f'<linearGradient id="av{uid}{slot}" {span}>'
                         + "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in value) + "</linearGradient>")
             return f"url(#av{uid}{slot})"
         return value
+
+    def head(drawing):
+        """Everything on the head gets narrower with it, so every part fits every face shape."""
+        width = art("face_shape")
+        return drawing if width == 1 else f'<g transform="translate({32 - 32 * width:.2f}) scale({width} 1)">{drawing}</g>'
 
     background = art("background")
     skin, hair, top = paint("skin"), paint("hair_color"), paint("top_color")
@@ -95,15 +102,16 @@ def svg(parts, size, box="0 0 64 64", css="avatar"):
         + f'<g fill="__PAT__">{art("pattern")}</g>'
         + top_back
         + f'<g fill="{top}"><path d="M8 64Q8 48 32 47Q56 48 56 64Z"/>{top_front}</g>'
-        + f'<g fill="{hair}">{hair_back}</g>'
-        + f'<g fill="{skin}"><rect x="27" y="36" width="10" height="12" rx="3"/><circle cx="19" cy="29" r="3"/>'
-          '<circle cx="45" cy="29" r="3"/><ellipse cx="32" cy="28" rx="13" ry="14"/></g>'
-        + art("neck") + art("earrings")
-        + f'<g fill="{hair}">{face_back}</g>'
+        + head(f'<g fill="{hair}">{hair_back}</g>')
+        + f'<rect x="27" y="36" width="10" height="12" rx="3" fill="{skin}"/>'
+        + head(f'<g fill="{skin}"><circle cx="19" cy="29" r="3"/><circle cx="45" cy="29" r="3"/><ellipse cx="32" cy="28" rx="13" ry="14"/></g>')
+        + art("neck")
+        + head(art("earrings") + f'<g fill="{hair}">{face_back}</g>'
         + f'<g fill="none" stroke="{hair}" stroke-linecap="round">{art("brows")}</g>'
         + art("eyes") + art("mouth")
         + f'<g fill="{hair}">{face_front}{hair_front}</g>'
-        + art("glasses") + art("hat") + art("pet"))
+        + art("glasses") + art("hat"))
+        + art("pet"))
     body = (body.replace("__SKIN__", skin).replace("__EYE__", paint("eye_color"))
             .replace("__LIP__", "#f1b0a4" if is_dark(skin) else "#1b0f0a")
             .replace("__PAT__", "rgba(255,255,255,.3)" if is_dark(art("background")) else "rgba(0,0,0,.1)"))
