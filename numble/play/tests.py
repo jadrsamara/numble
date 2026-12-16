@@ -429,6 +429,25 @@ class EditProfileTests(TestCase):
         self.assertEqual(self.user.email, "player1@example.com")
         self.assertEqual(self.edit(firstname="Jane").status_code, 302)  # a name alone needs no password
 
+    def test_change_username(self):
+        logged_in_client("other")
+        win(self.client, start_game(self.client, "easy"))
+        for username, message in {"ab": "3 to 20", "x" * 21: "3 to 20", "no spaces": "3 to 20", "<b>x</b>": "3 to 20",
+                                  "OTHER": "already taken", "anonymous": "already taken"}.items():
+            User.objects.get_or_create(username="Anonymous")
+            with self.subTest(username=username):
+                self.assertContains(self.edit(username=username, current_password=PASSWORD), message, status_code=400)
+        self.assertContains(self.edit(username="new_name"), "Enter your current password", status_code=400)
+
+        response = self.edit(username="new_name", current_password=PASSWORD)
+        self.assertRedirects(response, "/user/new_name/", fetch_redirect_response=False)
+        page = self.client.get("/user/new_name/")  # still logged in, same games and streak
+        self.assertContains(page, "Create your avatar")
+        self.assertEqual((page.context["player_stats"]["games_won"], page.context["streak"]), (1, 1))
+        self.assertEqual(self.client.get("/user/player1/").status_code, 404)
+        self.assertEqual(Client().post("/login/done/", {"username": "new_name", "password": PASSWORD}).status_code, 302)
+        self.assertEqual(self.edit(username="New_Name", current_password=PASSWORD).status_code, 302)  # only the letter case
+
     def test_an_unchanged_email_is_never_checked(self):
         User.objects.create_user("twin", "Player1@example.com", PASSWORD)  # some old accounts share an email
         self.assertEqual(self.edit(firstname="Jane").status_code, 302)

@@ -265,7 +265,7 @@ def login_done_view(request):
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def edit_profile_view(request):
-    """Change name, email or password; only what changed is checked and saved. A new email or password needs the current password; the player stays logged in."""
+    """Change name, username, email or password; only what changed is checked and saved. All but the name need the current password; the player stays logged in."""
     user = request.user
     template_name = "play/regestration/edit_profile.html"
     if request.method != "POST":
@@ -277,24 +277,30 @@ def edit_profile_view(request):
     first_name = request.POST.get("firstname", "").strip()
     last_name = request.POST.get("lastname", "").strip()
     email = request.POST.get("email", "").strip()
+    username = request.POST.get("username", user.username).strip()
     new_password = request.POST.get("new_password", "")
     new_email = email.lower() != user.email.lower()
 
     if len(first_name) > 150 or len(last_name) > 150:
         return error("Name is too long")
+    if username != user.username:
+        if len(username) > 20 or not is_valid_username(username):
+            return error("Username must be 3 to 20 letters, numbers, . or _")
+        if User.objects.filter(username__iexact=username).exclude(pk=user.pk).exists():
+            return error("Username is already taken!")
     if new_email and (len(email) > 50 or not is_valid_email(email)):
         return error("Email is invalid")
     if new_email and User.objects.filter(email__iexact=email).exists():
         return error("Email is already registered!")
-    # the email can reset the password, so it is protected like one
-    if (new_password or new_email) and not user.check_password(request.POST.get("current_password", "")):
-        return error("Enter your current password to change your email or password")
+    # these are what you log in with (and the email can reset the password), so an unlocked device isn't enough
+    if (new_password or new_email or username != user.username) and not user.check_password(request.POST.get("current_password", "")):
+        return error("Enter your current password to change your username, email or password")
     if new_password:
         if len(new_password) < 8:
             return error("Password is less than 8 characters long")
         user.set_password(new_password)
 
-    changed = {"first_name": first_name, "last_name": last_name, "email": email}
+    changed = {"first_name": first_name, "last_name": last_name, "username": username, "email": email}
     changed = {field: value for field, value in changed.items() if value != getattr(user, field)}
     for field, value in changed.items():
         setattr(user, field, value)
