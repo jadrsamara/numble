@@ -3,7 +3,6 @@ Avatars: layered SVG drawn from the parts in avatar_parts. Premium parts are unl
 Saved choices are option keys, or a #rrggbb colour for colour slots, so only that fixed SVG (and
 validated colours) ever reaches a page.
 """
-import itertools
 import random
 import re
 
@@ -16,7 +15,9 @@ from .avatar_parts import COLOR_SLOTS, FOCUS, GROUPS, PARTS
 
 HEX = re.compile(r"#[0-9a-fA-F]{6}")
 DEFAULT = {slot: next(iter(options)) for slot, options in PARTS.items()}
-_ids = itertools.count()
+# saved looks: three for everyone, then one more for each of these badges
+FREE_LOOKS = 3
+LOOK_BADGES = [("regular", "bronze"), ("dailies", "silver"), ("wins", "silver")]
 
 
 def clean(data, earned=None):
@@ -53,6 +54,9 @@ def unlocks(code):
             if badge and badge[0] == code:
                 thumb = svg({**DEFAULT, slot: key}, 56, FOCUS.get(slot, "0 0 64 64"), "avatar-thumb")
                 found.setdefault(badge[1], []).append((label, slot.replace("_", " ").capitalize(), thumb))
+    for family, tier in LOOK_BADGES:
+        if family == code:
+            found.setdefault(tier, []).append(("One more look", "Saved looks", svg(DEFAULT, 56, css="avatar-thumb")))
     return found
 
 
@@ -64,7 +68,7 @@ def is_dark(color):
 
 
 def svg(parts, size, box="0 0 64 64", css="avatar"):
-    uid = next(_ids)
+    uid = f"{random.getrandbits(40):x}"  # pieces of a page can come from different servers, so a counter could repeat
     defs = []
 
     def art(slot):
@@ -129,6 +133,13 @@ def of(user, size, fallback=""):
             return format_html("{}", fallback)
         return format_html('<span class="nb-initial" style="width:{}px;height:{}px;font-size:{}px;background:hsl({},50%,55%)">{}</span>',
                            size, size, size * 9 // 20, sum(map(ord, name)) * 37 % 360, name[0].upper())
+
+
+def looks(user, earned):
+    """The player's saved looks for the editor, whether another fits, and the badges that make more room."""
+    saved = [{"id": look.pk, "picture": svg(look.parts, 64)} for look in user.looks.order_by("pk")]
+    locked = [achievements.badge(*badge) for badge in LOOK_BADGES if badge not in earned]
+    return {"saved": saved, "room": len(saved) < FREE_LOOKS + len(LOOK_BADGES) - len(locked), "locked": locked}
 
 
 def swatch(value):

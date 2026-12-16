@@ -17,6 +17,8 @@
                 <a href="{% url 'play:user_profile' username=request.user.username %}">Cancel</a>
             </div>
         </div>
+        <h6>My looks</h6>
+        <div id="av-looks">{% include "play/avatar_looks.html" %}</div>
         <div class="av-tabs">
             {% for tab in editor.tabs %}
             <input type="radio" name="tab" id="tab-{{ tab.key }}" value="{{ tab.key }}"{% if tab.open %} checked{% endif %}>
