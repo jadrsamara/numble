@@ -1703,7 +1703,7 @@ class StatsLogTests(TestCase):
         return [line for line in lines if "event" in line and name in (None, line["event"])]
 
     def test_every_line_says_who(self):
-        with new_relic() as lines:
+        with mock.patch.dict("os.environ", VERCEL_ENV="production"), new_relic() as lines:
             client = self.browser()
             signup(client, "player1")
             client.get("/nothing-here/")
@@ -1712,6 +1712,7 @@ class StatsLogTests(TestCase):
         for line in lines:
             self.assertEqual((line["client_ip"], line["country"], line["device"], line["bot"]), ("1.2.3.4", "LB", "phone", False))
             self.assertEqual(line["visitor"], client.cookies["visitor"].value)
+            self.assertEqual(line["site"], "production")
         joined, = self.events(lines, "signup")
         self.assertEqual((joined["username"], joined["user_id"]), ("player1", User.objects.get(username="player1").pk))
         self.assertEqual(len(self.events(lines, "login_failed")), 1)
