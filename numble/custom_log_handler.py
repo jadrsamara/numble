@@ -17,14 +17,8 @@ NEW_RELIC_LOG_API_URL = os.environ['NEW_RELIC_LOG_API_URL']
 
 REDACTED = '[REDACTED]'
 
-SENSITIVE_FIELDS = {
-    'password', 'password1', 'password2', 'old_password', 'new_password1', 'new_password2',
-    'csrfmiddlewaretoken', 'token',
-}
-
-SENSITIVE_COOKIES = {'sessionid', 'csrftoken'}
-
-SENSITIVE_HEADERS = {'HTTP_COOKIE', 'HTTP_AUTHORIZATION', 'HTTP_X_CSRFTOKEN', 'HTTP_X_API_KEY'}
+# matched anywhere in the name, so a new field like "current_password" is covered without listing it
+SENSITIVE_NAME_RE = re.compile(r'password|token|email|cookie|auth|signature|key|secret|bypass', re.IGNORECASE)
 
 _TOKEN_QUERY_RE = re.compile(r'([?&]token=)[^&#\s\'"]*', re.IGNORECASE)
 
@@ -37,21 +31,10 @@ def redact_url(url):
 
 
 def redact_fields(data):
-    """Return a copy of a dict with sensitive form fields masked."""
+    """Return a copy of a dict with secrets and email addresses masked (you can log in with an email as the username)."""
     if not isinstance(data, dict):
         return data
-    return {k: (REDACTED if k.lower() in SENSITIVE_FIELDS else v) for k, v in data.items()}
-
-
-def redact_cookies(cookies):
-    """Return a copy of a cookie dict with session / csrf cookie values masked."""
-    if not isinstance(cookies, dict):
-        return cookies
-    return {k: (REDACTED if k.lower() in SENSITIVE_COOKIES else v) for k, v in cookies.items()}
-
-
-def is_sensitive_header(meta_key):
-    return meta_key.upper() in SENSITIVE_HEADERS
+    return {k: (REDACTED if SENSITIVE_NAME_RE.search(k) or '@' in str(v) else v) for k, v in data.items()}
 
 
 def hash_identifier(value):
@@ -91,7 +74,6 @@ class NewRelicLogHandler(logging.Handler):
                 "url": redact_url(request.build_absolute_uri()),
                 "path": full_path,
                 "request": f"'{request.method} {full_path}'",
-                "cookies": redact_cookies(request.COOKIES),
                 "content_type": request.content_type,
                 "user": str(request.user),
             }

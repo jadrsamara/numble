@@ -7,7 +7,7 @@ import time
 import json
 import logging
 
-from custom_log_handler import redact_url, redact_fields, redact_cookies, is_sensitive_header, hash_identifier
+from custom_log_handler import REDACTED, SENSITIVE_NAME_RE, redact_url, redact_fields, hash_identifier
 
 request_logger = logging.getLogger("django")
 
@@ -36,7 +36,6 @@ class RequestLogMiddleware:
             "body": redact_fields(request.POST.dict()),
             "url": redact_url(request.build_absolute_uri()),
             "path": full_path,
-            "cookies": redact_cookies(request.COOKIES),
             "content_type": request.content_type,
             "user": str(request.user),
         }
@@ -54,8 +53,8 @@ class RequestLogMiddleware:
 
         for http_header in request.META.keys():
             if http_header.lower().startswith('http'):
-                if is_sensitive_header(http_header):
-                    parsed_request[http_header] = '[REDACTED]'
+                if SENSITIVE_NAME_RE.search(http_header):
+                    parsed_request[http_header] = REDACTED
                 else:
                     parsed_request[http_header] = redact_url(request.META.get(http_header))
 

@@ -1647,6 +1647,10 @@ class LogRedactionTests(TestCase):
 
         with mock.patch("requests.post", side_effect=fake_post):
             client = logged_in_client()
+            client.post("/account/edit/", {"firstname": "P", "email": "new-address@example.com", "current_password": PASSWORD,
+                                           "new_password": "Typed-New-1"}, headers={"x-vercel-oidc-token": "vercel-secret"})
+            client.post("/account/edit/", {"email": "other@example.com", "current_password": "Wrong-Guess-1"})
+            Client().post("/login/done/", {"username": "new-address@example.com", "password": "Typed-New-1"})
             client.post("/login/done/", {"username": "player1", "password": PASSWORD})
             Client().post("/password_reset/", {"email_or_username": "player1"})
             token = ResetPassword.objects.get().token
@@ -1659,6 +1663,8 @@ class LogRedactionTests(TestCase):
         self.assertNotIn(PASSWORD, everything)
         self.assertNotIn("N3w-Pa55word!!", everything)
         self.assertNotIn(token, everything)
+        for secret in ("Typed-New-1", "Wrong-Guess-1", "vercel-secret", "new-address@example.com", "other@example.com"):
+            self.assertNotIn(secret, everything)
         for session in Session.objects.all():
             self.assertNotIn(session.session_key, everything)
 
