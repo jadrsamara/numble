@@ -1,5 +1,5 @@
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import HttpResponse, HttpResponseRedirect, HttpResponseNotFound, HttpResponseForbidden, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseRedirect, HttpResponseNotFound, HttpResponseForbidden, HttpResponseBadRequest
 from django.urls import reverse
 from django.contrib.auth.models import User
 from django.views.decorators.http import require_http_methods
@@ -58,6 +58,14 @@ GAME_TRIES_LIMIT = {
 GAME_TIMEOUT = 15
 LEADERBOARD_SIZE = 20
 game_modes = ['easy', 'medium', 'hard', 'daily', 'blind', '2d']
+
+
+def find_user(username):
+    """The player with this username in any letter case, or a 404. An exact match comes first: two old accounts differ only by case."""
+    found = sorted(User.objects.filter(username__iexact=username), key=lambda user: user.username != username)
+    if not found:
+        raise Http404
+    return found[0]
 
 
 def game_details(game):
@@ -169,8 +177,8 @@ def signup_done_view(request):
                 },
             )
 
-        email = User.objects.filter(email=request.POST["email"])
-        username = User.objects.filter(username=request.POST["username"])
+        email = User.objects.filter(email__iexact=request.POST["email"])
+        username = User.objects.filter(username__iexact=request.POST["username"])
 
         if len(list(email)) > 0:
             return render(
@@ -241,11 +249,10 @@ def login_done_view(request):
     password = request.POST.get("password", "")
 
     user = authenticate(username=username, password=password)
-    if user is None:
-        # also accept the account's email address (any letter case)
-        by_email = User.objects.filter(email__iexact=username).first() if username else None
-        if by_email is not None:
-            user = authenticate(username=by_email.username, password=password)
+    if user is None and username:
+        # also accept the username in any letter case, or the account's email address
+        for match in User.objects.filter(Q(username__iexact=username) | Q(email__iexact=username)).exclude(username=username):
+            user = user or authenticate(username=match.username, password=password)
 
     if user is not None:
         login(request, user)
@@ -373,8 +380,8 @@ def looks_view(request):
 @newrelic.agent.function_trace()
 def achievements_view(request, username):
     """Earned achievements, hardest first; on your own page also the rest (greyed) and your progress."""
-    profile_user = get_object_or_404(User, username=username)
-    found, stats = achievements.evaluate(profile_user) if username != 'Anonymous' else ({}, {})
+    profile_user = find_user(username)
+    found, stats = achievements.evaluate(profile_user) if profile_user.username != 'Anonymous' else ({}, {})
     is_same_user = request.user == profile_user
     rows = achievements.progress(found, stats)
     return render(request, "play/achievements.html", {
@@ -387,10 +394,10 @@ def achievements_view(request, username):
 @newrelic.agent.function_trace()
 def achievement_view(request, username, code):
     """One achievement: what it is, every tier, what each unlocks, and (on your own page) your progress."""
-    profile_user = get_object_or_404(User, username=username)
+    profile_user = find_user(username)
     if code not in achievements.FAMILY:  # event badges have no page of their own; their tile says it all
-        return redirect("play:achievements_view", username) if code.startswith("ev_") else HttpResponseNotFound()
-    found, stats = achievements.evaluate(profile_user) if username != 'Anonymous' else ({}, {})
+        return redirect("play:achievements_view", profile_user.username) if code.startswith("ev_") else HttpResponseNotFound()
+    found, stats = achievements.evaluate(profile_user) if profile_user.username != 'Anonymous' else ({}, {})
     family = achievements.detail(code, found, stats)
     parts = avatars.unlocks(code)
     dates = dict(Achievement.objects.filter(user=profile_user, code=code).values_list("tier", "earned_at"))
@@ -406,7 +413,7 @@ def achievement_view(request, username, code):
 @newrelic.agent.function_trace()
 def stats_view(request, username):
     """A player's numbers per mode, how many tries their wins take, and a calendar of dailies."""
-    profile_user = get_object_or_404(User, username=username)
+    profile_user = find_user(username)
     games = list(counted_games().filter(user=profile_user, game_completed=True)
                  .only("game_mode", "game_won", "number_of_tries", "duration", "date"))
 
@@ -449,29 +456,29 @@ def stats_view(request, username):
 @newrelic.agent.function_trace()
 def follow_view(request, username):
     """Follow a player, or unfollow if you already do."""
-    other = get_object_or_404(User, username=username)
+    other = find_user(username)
     if other == request.user or other.username == 'Anonymous':
         return HttpResponseBadRequest()
     follow, created = Follow.objects.get_or_create(follower=request.user, following=other)
     if created:
-        log_event(request, 'Player followed', 'followed', player=username)
+        log_event(request, 'Player followed', 'followed', player=other.username)
     else:
         follow.delete()
-    return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": username}))
+    return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": other.username}))
 
 
 @require_http_methods(["POST"])
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def remove_follower_view(request, username):
-    Follow.objects.filter(follower__username=username, following=request.user).delete()
+    Follow.objects.filter(follower=find_user(username), following=request.user).delete()
     return HttpResponseRedirect(reverse("play:followers_view", kwargs={"username": request.user.username}))
 
 
 @newrelic.agent.function_trace()
 def follow_list_view(request, username, followers):
     """Who follows `username` (followers=True), or whom they follow; friends are marked."""
-    profile_user = get_object_or_404(User, username=username)
+    profile_user = find_user(username)
     if followers:
         people = User.objects.filter(following_set__following=profile_user)
         if request.user == profile_user:
@@ -1054,7 +1061,7 @@ def game_submit_view(request, game_mode, game_id):
 @newrelic.agent.function_trace()
 def user_profile(request, username):
 
-    profile_user = get_object_or_404(User, username=username)
+    profile_user = find_user(username)
 
     is_same_user = False
     if request.user == profile_user:
@@ -1197,16 +1204,10 @@ def send_reset_password_email_if_eligible(request):
     if not is_valid_email(request.POST["email_or_username"]) and not is_valid_username(request.POST["email_or_username"]):
         return 'The entered Email / Username is invalid'
 
-    email = User.objects.filter(email=request.POST["email_or_username"])
-    username = User.objects.filter(username=request.POST["email_or_username"])
-
-    user = False
-
-    if len(list(email)) > 0:
-        user = list(email)[0]
-
-    if len(list(username)) > 0:
-        user = list(username)[0]
+    # any letter case, but an exact match comes first
+    typed = request.POST["email_or_username"]
+    user = (User.objects.filter(username=typed).first() or User.objects.filter(email=typed).first()
+            or User.objects.filter(Q(username__iexact=typed) | Q(email__iexact=typed)).first())
     
     if user:
         success = generate_new_token_and_send_reset_email(user, request)
