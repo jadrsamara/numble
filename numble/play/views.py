@@ -766,7 +766,7 @@ def challenge_history(player, request, limit):
 @newrelic.agent.function_trace()
 def challenges_view(request, username):
     profile_user = find_user(username)
-    return render(request, "play/challenges.html", {"profile_user": profile_user, "challenges": challenge_history(profile_user, request, 50)})
+    return render(request, "play/challenges.html", {"profile_user": profile_user, "challenges": challenge_history(profile_user, request, 20)})
 
 
 @login_required(login_url='/login/')
@@ -1139,7 +1139,7 @@ def user_profile(request, username):
             "is_same_user": is_same_user,
             "profile_user": profile_user,
             "game_history": game_history,
-            "challenges": challenge_history(profile_user, request, 5),
+            "challenges": challenge_history(profile_user, request, 3),
             "profile_initials": profile_initials,
             "followers_count": Follow.objects.filter(following=profile_user).count(),
             "following_count": Follow.objects.filter(follower=profile_user).count(),
