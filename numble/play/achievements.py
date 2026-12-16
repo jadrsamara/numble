@@ -8,7 +8,7 @@ profile shows saved and replayed badges together, so nobody waits for a game to 
 import calendar
 import datetime
 import logging
-from collections import Counter
+from collections import Counter, defaultdict
 
 from django.db import transaction
 from django.utils import timezone
@@ -177,7 +177,7 @@ def evaluate(user):
 
     stats["popular"] = Follow.objects.filter(following=user).count()
     credit("popular", stats["popular"], None)
-    stats["reign"] = reign_days()[user.pk]
+    stats["reign"] = len(reign_days()[user.pk])
     credit("reign", stats["reign"], None)
 
     for code, tier, game_id in Achievement.objects.filter(user=user).values_list("code", "tier", "game_id"):
@@ -188,19 +188,37 @@ def evaluate(user):
 
 
 def reign_days():
-    """Days each player has held #1, summed over boards, from game history: #1 is the best win so far
+    """The days each player ended at #1, in order, once per board, from game history: #1 is the best win so far
     (fewest tries, then fastest; a tie keeps the earlier one), as on the leaderboard."""
     games = (counted_games().filter(game_won=True, game_completed=True).exclude(user__username="Anonymous")
              .order_by("date", "pk").values_list("game_mode", "date", "number_of_tries", "duration", "user_id"))
-    days, best = Counter(), {}  # best: mode -> ((tries, duration), holder, since)
+    days, best = defaultdict(list), {}  # best: mode -> ((tries, duration), holder, since)
+
+    def held(user_id, since, until):
+        days[user_id] += [since + datetime.timedelta(days=n) for n in range((until - since).days)]
+
     for mode, date, tries, duration, user_id in games:
         if duration is not None and (mode not in best or (tries, duration) < best[mode][0]):
             if mode in best:
-                days[best[mode][1]] += (date - best[mode][2]).days
+                held(*best[mode][1:], date)
             best[mode] = ((tries, duration), user_id, date)
     for _, user_id, since in best.values():
-        days[user_id] += (timezone.localdate() - since).days
+        held(user_id, since, timezone.localdate())
+    for dates in days.values():
+        dates.sort()
     return days
+
+
+def earned_while_away(user, code, tier):
+    """When the player earned a badge that comes without playing: followers, or days at #1 (a day counts once it is over).
+    None for every other badge: those are earned, and saved, when a game finishes."""
+    if code not in ("popular", "reign"):
+        return None
+    last = FAMILY[code][3][TIERS.index(tier)] - 1  # the follower or day that completed it
+    if code == "popular":
+        return Follow.objects.filter(following=user).order_by("created_at")[last].created_at
+    day = reign_days()[user.pk][last] + datetime.timedelta(days=1)
+    return datetime.datetime.combine(day, datetime.time(), tzinfo=datetime.timezone.utc)
 
 
 def award(user, game):
@@ -214,6 +232,9 @@ def award(user, game):
             Achievement.objects.bulk_create(
                 [Achievement(user=user, code=code, tier=tier, game_id=found[(code, tier)]) for code, tier in new],
                 ignore_conflicts=True)
+            for code, tier in new:
+                if when := earned_while_away(user, code, tier):
+                    Achievement.objects.filter(user=user, code=code, tier=tier).update(earned_at=when)
             new = badges([key for key in new if found[key] == game.pk], best_only=False)
     except Exception:
         logger.exception("achievements: award failed")
