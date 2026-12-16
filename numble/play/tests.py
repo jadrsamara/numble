@@ -571,6 +571,25 @@ class AchievementTests(TestCase):
         self.assertIn(("reign", "silver"), self.earned())
         self.assertEqual(achievements.evaluate(rival)[1]["reign"], 10)
 
+    def test_badges_earned_while_away_get_the_day_they_were_earned(self):
+        def shown(code):
+            tiers = self.client.get(f"/user/player1/achievements/{code}/").context["family"]["tiers"]
+            return [(now - t["earned_at"]).days for t in tiers if t["earned"]]
+
+        now = timezone.now()
+        past_game(self.user, "easy", tries=5, day=40)  # at #1 since: 7 days on day 33 ago, 30 on day 10 ago
+        for days_ago in (20, 9, 4):
+            fan = User.objects.create_user(f"fan{days_ago}", password=PASSWORD)
+            Follow.objects.create(follower=fan, following=self.user)
+            Follow.objects.filter(follower=fan).update(created_at=now - datetime.timedelta(days=days_ago))
+        self.assertEqual((shown("reign"), shown("popular")), ([33, 10], [4]))  # right before they are saved
+
+        game = past_game(self.user, "easy", tries=6, day=0)
+        achievements.award(self.user, game)
+        self.assertEqual(Achievement.objects.filter(user=self.user, code__in=["reign", "popular"]).count(), 3)
+        self.assertEqual((shown("reign"), shown("popular")), ([33, 10], [4]))  # and after
+        self.assertEqual(Achievement.objects.get(user=self.user, code="wins").earned_at.date(), now.date())
+
     def test_achievement_page_shows_tiers_progress_and_unlocks(self):
         past_game(self.user, "easy")  # Winner bronze
         own = self.client.get("/user/player1/achievements/wins/")

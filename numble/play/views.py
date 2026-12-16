@@ -402,7 +402,8 @@ def achievement_view(request, username, code):
     parts = avatars.unlocks(code)
     dates = dict(Achievement.objects.filter(user=profile_user, code=code).values_list("tier", "earned_at"))
     for tier in family["tiers"]:
-        tier.update(unlocks=parts.get(tier["tier"], []), earned_at=dates.get(tier["tier"]))
+        earned_at = dates.get(tier["tier"]) or (tier["earned"] and achievements.earned_while_away(profile_user, code, tier["tier"]))
+        tier.update(unlocks=parts.get(tier["tier"], []), earned_at=earned_at)
     return render(request, "play/achievement.html", {
         "profile_user": profile_user,
         "family": family,
