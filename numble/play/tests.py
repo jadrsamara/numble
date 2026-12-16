@@ -14,7 +14,9 @@ from unittest import mock
 
 from django.contrib.auth.models import User
 from django.contrib.sessions.models import Session
+from django.db import connection
 from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
@@ -1593,6 +1595,45 @@ class ChallengeTests(TestCase):
         self.assertFalse(Streak.objects.filter(user=bob).exists())
         self.assertFalse(Leaderboard.objects.filter(user=bob).exists())
         self.assertFalse(Achievement.objects.filter(user=bob).exists())
+
+    def test_history(self):
+        def history(client, name, page="challenges/"):
+            return client.get(f"/user/{name}/{page}").context["challenges"]
+
+        self.assertContains(self.alice.get("/user/alice/challenges/"), "No challenges yet")  # her game alone isn't one
+        win(self.bob, self.accept(self.bob, self.original))
+        carol = logged_in_client("carol")
+        playing = self.accept(carol, self.original)
+        second = start_game(self.alice, "easy")
+        win(self.alice, second)
+        self.accept(self.bob, second)
+
+        self.assertEqual([c["original"] for c in history(self.alice, "alice")], [second, self.original])  # latest first
+        self.assertEqual([(c["place"], c["players"]) for c in history(self.alice, "alice")], [(1, 2), (2, 3)])
+        self.assertEqual([u.username for u in history(self.bob, "bobby")[1]["others"]], ["alice", "carol"])
+        self.assertEqual(len(history(self.bob, "bobby", "")), 2)  # and on the profile
+        self.assertContains(carol.get("/user/carol/challenges/"), "playing…")
+        self.assertEqual(Client().get("/user/alice/challenges/").status_code, 200)
+
+        Game.objects.filter(pk=playing.pk).update(expire_date=timezone.now().date() - datetime.timedelta(days=1))
+        page = carol.get("/user/carol/challenges/")
+        self.assertContains(page, "lost")
+        self.assertNotContains(page, "playing…")
+
+    def test_history_takes_the_same_queries_however_long_it_is(self):
+        def queries():
+            with CaptureQueriesContext(connection) as found:
+                self.alice.get("/user/alice/challenges/")
+            return len(found)
+
+        self.accept(self.bob, self.original)
+        one = queries()
+        for n in range(3):
+            game = start_game(self.alice, "easy")
+            win(self.alice, game)
+            self.accept(self.bob, game)
+        self.accept(logged_in_client("carol"), self.original)
+        self.assertEqual(queries(), one)
 
     def test_links_lead_to_the_first_player_and_need_a_login(self):
         game = self.accept(self.bob, self.original)

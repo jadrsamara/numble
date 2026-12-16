@@ -23,10 +23,10 @@
     <div class="nb-board">
         {% for g in games %}
         <div class="nb-board-row{% if g.user == request.user %} me{% endif %}">
-            <b class="nb-rank">{% if forloop.counter == 1 and g.game_won %}🥇{% elif forloop.counter == 2 and g.game_won %}🥈{% elif forloop.counter == 3 and g.game_won %}🥉{% else %}{{ forloop.counter }}{% endif %}</b>
+            <b class="nb-rank">{% include "play/medal.html" with place=forloop.counter %}</b>
             <a href="{% url 'play:user_profile' g.user.username %}">{% avatar g.user 32 "👤" %}</a>
             <a class="nb-board-name" href="{% url 'play:user_profile' g.user.username %}">{{ g.user.username }}</a>
-            <span class="ms-auto">{% if g.game_won %}{{ g.number_of_tries }} 🎯 · {{ g.duration|convert_to_readable_time }}{% elif g.game_completed %}<span class="text-body-secondary">lost</span>{% else %}<span class="text-body-secondary">playing…</span>{% endif %}</span>
+            <span class="ms-auto">{% include "play/challenge_result.html" %}</span>
         </div>
         {% endfor %}
         {% if games|length == 1 %}<p class="text-body-secondary mt-2 mb-0"><small>Nobody has taken it on yet.</small></p>{% endif %}

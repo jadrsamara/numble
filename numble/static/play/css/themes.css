@@ -1,6 +1,7 @@
 /* Seasonal and holiday looks, painted by themes.js.
    html[data-theme] = palette (CSS variables set by themes.js), [data-skin] = tile/button skin, [data-edge] = edge style.
-   Rule for every skin: decoration lives on the edges and corners of a tile, never behind the digit. */
+   Rule for every skin: decoration lives on the edges and corners of a tile, never behind the digit.
+   Rule for endless animations: only move `transform` and `opacity`; anything else repaints the page on every frame and keeps the CPU busy. */
 
 /* ---------------- palette ---------------- */
 html[data-theme], html[data-theme] body { background: var(--th-bg) !important; background-attachment: fixed !important; }
@@ -84,7 +85,7 @@ html[data-skin=earth] .btn_.orange:nth-child(2n)::after { content: "🍃"; posit
 html[data-skin=summer] .btn_.gray { background: linear-gradient(170deg, #ecdcb6, #d2b887) !important; color: #5c4520 !important; text-shadow: 0 1px 0 rgba(255,255,255,.5); box-shadow: 0 5px 0 #b39663, inset 0 1px 0 rgba(255,255,255,.6) !important; }
 html[data-skin=summer] .btn_.green, html[data-skin=summer] .btn_.orange { overflow: hidden; }
 html[data-skin=summer] .btn_.green::after, html[data-skin=summer] .btn_.orange::after { content: ""; position: absolute; top: 0; bottom: 0; width: 35%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent); animation: th-glint 4s infinite; }
-@keyframes th-glint { 55%, 100% { left: 130%; } }
+@keyframes th-glint { 55%, 100% { transform: translateX(543%); } }
 
 /* AUTUMN: warm bark, a leaf on some tiles */
 html[data-skin=autumn] .btn_.gray { background: linear-gradient(170deg, #94826f, #786656) !important; box-shadow: 0 5px 0 #5a4a3c, inset 0 1px 0 rgba(255,255,255,.3) !important; }
@@ -157,18 +158,23 @@ html[data-theme] main { padding-top: 22px; }   /* room for the lights, snow, bun
 html[data-bs-theme=dark] :is(.th-edge-grass, .th-fedge.grass), html[data-bs-theme=dark][data-edge=grass] :is(.card-img-overlay, .btn_.green)::before { filter: brightness(.55) saturate(.85); }
 html[data-bs-theme=dark] :is(.th-edge-blossom, .th-edge-eggs, .th-fedge) { filter: brightness(.85); }
 html[data-theme] body > .th-sky { position: absolute; inset: 0 0 auto; height: 0; z-index: 0; pointer-events: none; }
-.th-sky i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 5px #fff6d8; animation: th-star 4s ease-in-out infinite; }
+.th-sky i { position: absolute; width: var(--s); height: var(--s); border-radius: 50%; background: #fff6d8; box-shadow: 0 0 5px #fff6d8; }
+.th-sky div { animation: th-star 4s ease-in-out infinite; }   /* the stars twinkle in groups */
 .th-sky .big { border-radius: 0; box-shadow: none; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
 @keyframes th-star { 50% { opacity: .3; } }
-.th-edge-sea { height: 26px; margin-bottom: -26px; background: var(--th-sea1) repeat-x 0 0 / 160px 26px, var(--th-sea2) repeat-x 0 0 / 230px 26px; animation: th-sea 14s linear infinite; filter: drop-shadow(0 3px 3px rgba(20,120,170,.25)); }
-@keyframes th-sea { to { background-position: 160px 0, -230px 0; } }
+.th-edge-sea { height: 26px; margin-bottom: -26px; filter: drop-shadow(0 3px 3px rgba(20,120,170,.25)); }
+.th-edge-sea::before, .th-edge-sea::after, .th-edge-surface::before { content: ""; position: absolute; inset: 0 -230px 0 0; animation: th-slide 14s linear infinite; }
+.th-edge-sea::before { --by: -230px; background: var(--th-sea2) repeat-x 0 0 / 230px 26px; }
+.th-edge-sea::after { --by: -160px; background: var(--th-sea1) repeat-x 0 0 / 160px 26px; animation-direction: reverse; }
+@keyframes th-slide { to { transform: translateX(var(--by)); } }
 .th-edge-drip { height: 22px; margin-bottom: -22px; background: var(--th-drip) repeat-x 0 0 / 110px 22px; }
 .th-edge-tinsel { height: 10px; margin-bottom: -10px; background: radial-gradient(circle, #fff6c8 1px, transparent 2px) 0 0 / 9px 10px, repeating-linear-gradient(60deg, #c9a227 0 3px, #f4d97b 3px 6px, #a8841a 6px 8px); box-shadow: 0 2px 6px rgba(201,162,39,.5); }
 .th-edge-arabesque { height: 12px; margin-bottom: -12px; background: conic-gradient(from 135deg at 50% 0, #d4a72c 90deg, transparent 0) 0 3px / 16px 9px repeat-x, linear-gradient(#d4a72c, #d4a72c) 0 0 / 100% 3px no-repeat; filter: drop-shadow(0 2px 3px rgba(212,167,44,.45)); }
 .th-edge-ruler { height: 12px; margin-bottom: -12px; background: repeating-linear-gradient(90deg, #6b4fd8 0 1px, transparent 1px 10px) 0 0 / 100% 6px no-repeat, repeating-linear-gradient(90deg, #6b4fd8 0 2px, transparent 2px 50px) 0 0 / 100% 12px no-repeat; opacity: .7; }
-.th-bulb { position: absolute; width: 9px; height: 13px; margin-left: -4px; border-radius: 50% 50% 45% 45%; animation: th-blink 1.6s infinite alternate; }
+.th-bulb { position: absolute; width: 9px; height: 13px; margin-left: -4px; border-radius: 50% 50% 45% 45%; }
+.th-edge div { animation: th-blink 1.6s infinite alternate; }   /* the bulbs blink in groups */
 .th-bulb::before { content: ""; position: absolute; left: 2px; top: -3px; width: 5px; height: 4px; background: #333; border-radius: 1px; }
-@keyframes th-blink { from { opacity: 1; } to { opacity: .4; box-shadow: none; } }
+@keyframes th-blink { to { opacity: .35; } }
 .th-flag { position: absolute; width: 20px; height: 18px; margin-left: -10px; clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .th-gar { position: absolute; margin-left: -9px; font-size: 15px; line-height: 1; }
 .th-hang { position: absolute; left: 0; right: 0; top: 100%; height: 0; z-index: 30; pointer-events: none; }
@@ -267,8 +273,8 @@ html[data-edge=drip] .card-img-overlay::before { content: ""; position: absolute
 .th-after.unlocked a { color: var(--th-accent-text) !important; background: var(--th-accent) !important; padding: .3rem .9rem; border-radius: 1rem; text-decoration: none; font-weight: 600; }
 
 /* SUMMER in dark mode: under the sea. light ripples along the header, sunbeams through the water */
-.th-edge-surface { height: 8px; margin-bottom: -8px; background: linear-gradient(90deg, transparent, rgba(190,245,255,.55), transparent) 0 0 / 220px 2px repeat-x, linear-gradient(rgba(127,227,255,.35), transparent); animation: th-ripple 6s linear infinite; }
-@keyframes th-ripple { to { background-position: 220px 0, 0 0; } }
+.th-edge-surface { height: 8px; margin-bottom: -8px; background: linear-gradient(rgba(127,227,255,.35), transparent); }
+.th-edge-surface::before { --by: -220px; background: linear-gradient(90deg, transparent, rgba(190,245,255,.55), transparent) 0 0 / 220px 2px repeat-x; animation-duration: 6s; animation-direction: reverse; }
 html[data-bs-theme=dark][data-skin=summer] .btn_.gray { background: linear-gradient(170deg, #b9a578, #8f7c52) !important; color: #2e2410 !important; box-shadow: 0 5px 0 #6b5c3b !important; filter: none; }
 html[data-bs-theme=dark][data-skin=summer] .rounded.shadow { background: rgba(10,60,90,.55) !important; backdrop-filter: blur(2px); border: 1px solid rgba(127,227,255,.15); }
 /* winter in dark mode: moonlit, blue-grey snow instead of bright white */

@@ -136,18 +136,21 @@ const cssVars = (t, p) => ({"--th-accent": p.accent, "--th-accent-dark": mix(p.a
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = s => { const a = s.split(" "); return a[Math.floor(Math.random() * a.length)]; };
+// empty boxes to share things that twinkle: one animation per group instead of one each
+const groups = (parent, n, secs) => [...Array(n)].map((_, i) => { const g = document.createElement("div"); g.style.animationDelay = `${-i * secs / n}s`; return parent.appendChild(g); });
 const el = (cls, parent, tagName = "div") => { const e = document.createElement(tagName); e.className = cls + " th-x"; if (parent) parent.appendChild(e); return e; };
 
 function stringEdge(t) {  // fairy lights, bunting or a garland strung under the header
   const edge = el("th-edge"), n = 34, pts = [...Array(n)].map((_, i) => [i / (n - 1) * 100, 3 + 9 * Math.abs(Math.sin(i * Math.PI / 6))]);
   edge.style.cssText = "height:26px;margin-bottom:-26px";
   edge.innerHTML = `<svg viewBox="0 0 100 26" preserveAspectRatio="none"><polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${t.edge === "lights" ? "#2b2b2b" : "rgba(90,70,40,.6)"}" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>`;
+  const blink = t.edge === "lights" && groups(edge, 3, 3.2);
   pts.forEach(([x, y], i) => {
     const s = document.createElement("span");
-    if (t.edge === "lights") { const c = t.bulbs[i % t.bulbs.length]; s.className = "th-bulb"; s.style.cssText = `left:${x}%;top:${y + 2}px;background:${c};box-shadow:0 0 9px 2px ${c};animation-delay:${-rnd(0, 1.6)}s`; }
+    if (t.edge === "lights") { const c = t.bulbs[i % t.bulbs.length]; s.className = "th-bulb"; s.style.cssText = `left:${x}%;top:${y + 2}px;background:${c};box-shadow:0 0 9px 2px ${c}`; }
     else if (t.edge === "bunting") { s.className = "th-flag"; s.style.cssText = `left:${x}%;top:${y}px;background:${t.flags[i % t.flags.length]}`; }
     else { s.className = "th-gar"; s.style.cssText = `left:${x}%;top:${y - 4}px;transform:rotate(${rnd(-25, 25)}deg)`; s.textContent = [...t.gar][i % [...t.gar].length]; }
-    edge.appendChild(s);
+    (blink ? blink[i % 3] : edge).appendChild(s);
   });
   return edge;
 }
@@ -155,7 +158,7 @@ function stringEdge(t) {  // fairy lights, bunting or a garland strung under the
 /* a night sky under the header in dark mode, leaving out every star that would sit behind text, tiles or cards */
 function stars(within) {
   const sky = el("th-sky", document.body), top = document.querySelector("nav.header-bg").getBoundingClientRect().bottom + scrollY, taken = [];
-  const width = innerWidth; addEventListener("resize", () => innerWidth !== width && sky.remove());   // the text has moved
+  const twinkle = groups(sky, 3, 4), width = innerWidth; addEventListener("resize", () => innerWidth !== width && sky.remove());   // the text has moved
   const walk = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT), range = document.createRange();
   for (let n; (n = walk.nextNode());) if (n.textContent.trim()) { range.selectNodeContents(n); taken.push(...range.getClientRects()); }
   document.querySelectorAll("main :is(.btn_, .card, .shadow, input, img, svg)").forEach(e => taken.push(e.getBoundingClientRect()));
@@ -163,8 +166,8 @@ function stars(within) {
     const x = within(rnd(1, 99)) * innerWidth / 100, y = top + 14 + 250 * Math.random() ** 1.6, big = Math.random() < .18;
     if (taken.some(r => x > r.left - 14 && x < r.right + 14 && y - scrollY > r.top - 12 && y - scrollY < r.bottom + 12)) continue;
     const s = document.createElement("i"); if (big) s.className = "big";
-    s.style.cssText = `left:${x / innerWidth * 100}%;top:${y}px;--s:${big ? rnd(7, 12) : rnd(1.5, 3)}px;animation-delay:${-rnd(0, 4)}s`;
-    sky.appendChild(s);
+    s.style.cssText = `left:${x / innerWidth * 100}%;top:${y}px;--s:${big ? rnd(7, 12) : rnd(1.5, 3)}px`;
+    twinkle[i % 3].appendChild(s);
   }
 }
 

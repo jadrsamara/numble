@@ -26,6 +26,7 @@ urlpatterns = [
     re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/achievements/$", views.achievements_view, name="achievements_view"),
     re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/achievements/(?P<code>[a-z0-9_]+)/$", views.achievement_view, name="achievement_view"),
     re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/stats/$", views.stats_view, name="stats_view"),
+    re_path(r"^user/(?P<username>[a-zA-Z0-9\.\_]*)/challenges/$", views.challenges_view, name="challenges_view"),
     path("feed/", views.feed_view, name="feed_view"),
     path("feed/clap/", views.clap_view, name="clap_view"),
     path("challenge/<int:game_id>/", views.challenge_view, name="challenge_view"),

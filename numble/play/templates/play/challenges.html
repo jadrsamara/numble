@@ -1,0 +1,18 @@
+{% extends "./base.html" %}
+{% block content %}
+
+<title>Numble - {{ profile_user.username }}'s challenges</title>
+
+<br>
+<div class="container nb-board-page">
+    <h2>⚔️ <a href="{% url 'play:user_profile' profile_user.username %}">{{ profile_user.username }}</a> · Challenges</h2>
+    {% if challenges %}
+    <p class="text-body-secondary mb-0">Tap one to see everyone's results.</p>
+    {% include "play/challenge_rows.html" %}
+    {% else %}
+    <p>No challenges yet.{% if profile_user == request.user %} Finish a game, tap <b>⚔️ Challenge a friend</b> and send them the link. It shows up here once someone plays it.{% endif %}</p>
+    {% if profile_user == request.user %}<a class="nb-challenge-link" href="{% url 'play:play_view' %}">▶ Play a game</a>{% endif %}
+    {% endif %}
+</div>
+
+{% endblock %}

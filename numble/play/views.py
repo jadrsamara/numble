@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, login, logout, update_session_auth
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Max, Q, prefetch_related_objects
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from collections import Counter
@@ -728,13 +728,40 @@ def challenge_shared_view(request, game_id):
     return HttpResponse(status=204)
 
 
+def ranked_games(original, request):
+    """Everyone's game on a challenge puzzle, best first."""
+    games = [original] + [c.game for c in original.challenges.all()]
+    for game in games:
+        time_out_if_expired(game, request)
+    return sorted(games, key=lambda g: (not g.game_won, not g.game_completed, g.number_of_tries, g.duration or datetime.timedelta.max))
+
+
+def challenge_history(player, request, limit):
+    """The challenges `player` took, and their puzzles that others took, latest first."""
+    puzzles = Game.objects.filter(Q(user=player, challenges__isnull=False) | Q(challenges__game__user=player)).values("pk")
+    history = []
+    for original in (Game.objects.filter(pk__in=puzzles).annotate(latest=Max("challenges")).order_by("-latest")
+                     .select_related("user__avatar").prefetch_related("challenges__game__user__avatar")[:limit]):
+        games = ranked_games(original, request)
+        mine = next(g for g in games if g.user_id == player.pk)
+        history.append({"original": original, "mine": mine, "place": games.index(mine) + 1, "players": len(games),
+                        "others": [g.user for g in games if g != mine]})
+    return history
+
+
+@newrelic.agent.function_trace()
+def challenges_view(request, username):
+    profile_user = find_user(username)
+    return render(request, "play/challenges.html", {"profile_user": profile_user, "challenges": challenge_history(profile_user, request, 50)})
+
+
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def challenge_board_view(request, game_id):
     """A challenge puzzle's results, best first, with its link to send to friends."""
     original = puzzle_original(game_id)
-    games = [original] + [c.game for c in original.challenges.select_related("game__user__avatar")]
-    games.sort(key=lambda g: (not g.game_won, not g.game_completed, g.number_of_tries, g.duration or datetime.timedelta.max))
+    prefetch_related_objects([original], "challenges__game__user__avatar")
+    games = ranked_games(original, request)
     return render(request, "play/challenge_board.html", {
         "original": original, "games": games, "played": any(g.user == request.user for g in games),
         "link": request.build_absolute_uri(reverse("play:challenge_view", args=[original.pk])),
@@ -1098,6 +1125,7 @@ def user_profile(request, username):
             "is_same_user": is_same_user,
             "profile_user": profile_user,
             "game_history": game_history,
+            "challenges": challenge_history(profile_user, request, 5),
             "profile_initials": profile_initials,
             "followers_count": Follow.objects.filter(following=profile_user).count(),
             "following_count": Follow.objects.filter(follower=profile_user).count(),

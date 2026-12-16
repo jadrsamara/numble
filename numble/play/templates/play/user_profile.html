@@ -79,6 +79,13 @@
     {% endif %}
     <br>
 
+    <div class="section-head">
+        <h3>Challenges</h3>
+        {% if challenges %}<a href="{% url 'play:challenges_view' profile_user.username %}">See all →</a>{% endif %}
+    </div>
+    {% if challenges %}{% include "play/challenge_rows.html" %}{% else %}<h5>No challenges yet</h5>{% endif %}
+    <br>
+
     <h3>Game History</h3>
     {% if not is_history_empty %}
     <h5>Last 5 games:</h5>

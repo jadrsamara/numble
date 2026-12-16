@@ -215,6 +215,10 @@ button.av-look-add:hover { border-color: #3f6fd8; }
 .nb-board-row.me { background: rgba(85, 172, 238, .12); }
 .nb-rank { width: 1.6rem; text-align: center; }
 .nb-board-name { font-weight: 600; text-decoration: none; }
+.nb-history { color: inherit !important; text-decoration: none; }
+.nb-history:hover { background: var(--bs-tertiary-bg); }
+.nb-vs { min-width: 0; overflow-wrap: anywhere; }
+.nb-vs small { display: block; }
 .nb-fun { padding: .5rem .8rem; border-radius: .6rem; background: rgba(85, 172, 238, .12); }
 .nb-archive-link { display: inline-block; margin-top: .9rem; font-size: .9rem; }
 .nb-archive { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .5rem; }
