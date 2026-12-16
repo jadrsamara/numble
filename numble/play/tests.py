@@ -1445,6 +1445,62 @@ class InputAndLoginFixTests(TestCase):
         self.assertContains(response, "incorrect")
 
 
+class AnyLetterCaseTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client("Player1")
+
+    def login(self, username, password=PASSWORD):
+        client = Client()
+        client.post("/login/done/", {"username": username, "password": password})
+        return client.session.get("_auth_user_id")
+
+    def test_login(self):
+        pk = str(User.objects.get(username="Player1").pk)
+        for username in ["Player1", "player1", "PLAYER1"]:
+            with self.subTest(username=username):
+                self.assertEqual(self.login(username), pk)
+                self.assertIsNone(self.login(username, "wrong-password"))
+
+    def test_signup_with_a_taken_name_or_email(self):
+        self.assertContains(signup(Client(), "PLAYER1", "new@example.com"), "Username is already registered!")
+        self.assertContains(signup(Client(), "someone", "PLAYER1@example.com"), "Email is already registered!")
+
+    def test_two_old_accounts_that_differ_only_by_case_both_keep_working(self):
+        other = User.objects.create_user("player1", "other@example.com", "An0ther-Password")
+        self.assertEqual(self.login("player1", "An0ther-Password"), str(other.pk))
+        self.assertEqual(self.login("Player1"), str(User.objects.get(username="Player1").pk))
+        for username in ["player1", "Player1"]:
+            for page in ["", "stats/", "achievements/", "followers/"]:
+                with self.subTest(username=username, page=page):
+                    self.assertEqual(self.client.get(f"/user/{username}/{page}").context["profile_user"].username, username)
+
+    def test_password_reset(self):
+        for typed in ["PLAYER1", "PLAYER1@EXAMPLE.COM"]:
+            with self.subTest(typed=typed), mock.patch("play.views.generate_new_token_and_send_reset_email") as send:
+                Client().post("/password_reset/", {"email_or_username": typed})
+                self.assertEqual(send.call_args.args[0].username, "Player1")
+
+    def test_links(self):
+        for link in ["/Leaderboard/", "/LEADERBOARD", "/USER/PLAYER1/", "/user/player1/Stats/", "/User/player1/Achievements/", "/Games/EASY/"]:
+            with self.subTest(link=link):
+                self.assertEqual(self.client.get(link, follow=True).status_code, 200)
+        for link in ["/user/nobody/", "/user//", "/Nothing/"]:
+            with self.subTest(link=link):
+                self.assertEqual(self.client.get(link).status_code, 404)
+
+    def test_follow_and_remove(self):
+        friend = logged_in_client("Friend")
+        self.assertEqual(friend.post("/user/PLAYER1/follow/")["Location"], "/user/Player1/")
+        self.assertEqual(Follow.objects.count(), 1)
+        self.client.post("/user/friend/remove_follower/")
+        self.assertEqual(Follow.objects.count(), 0)
+
+    def test_guest_account_shows_no_badges_and_cannot_be_imitated(self):
+        start_game(Client(), "easy")
+        self.assertContains(signup(Client(), "anonymous"), "already registered")
+        self.assertEqual(self.client.get("/user/anonymous/achievements/").context["rows"], [])
+
+
 class FrontEndFixTests(TestCase):
     def test_page_markup(self):
         page = Client().get("/").content.decode()
