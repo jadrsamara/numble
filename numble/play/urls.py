@@ -34,6 +34,7 @@ urlpatterns = [
     re_path(r"^daily/(?P<day>\d{4}-\d{2}-\d{2})/$", views.past_daily_view, name="past_daily_view"),
     path("account/edit/", views.edit_profile_view, name="edit_profile_view"),
     path("account/avatar/", views.avatar_view, name="avatar_view"),
+    path("account/avatar/looks/", views.looks_view, name="looks_view"),
     path("account/avatar/preview/", views.avatar_preview_view, name="avatar_preview_view"),
 
     path("signup/", views.signup_view, name="signup_view"),

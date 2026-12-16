@@ -323,15 +323,19 @@ def avatar_view(request):
     return render(request, "play/avatar.html", {
         "editor": avatars.choices(earned, current, request.GET.get("tab")),
         "preview": avatars.svg(current, 140),
+        "looks": avatars.looks(request.user, earned),
     })
 
 
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def avatar_preview_view(request):
-    """The open tab redrawn for the parts picked so far (on every change and tab switch), or for a random look."""
+    """The open tab redrawn for the parts picked so far (on every change and tab switch), a random look or a saved one."""
     earned, _ = achievements.evaluate(request.user)
-    parts = avatars.randomize(earned) if "random" in request.GET else avatars.clean(request.GET)
+    if "look" in request.GET:
+        parts = get_object_or_404(request.user.looks, pk=request.GET["look"]).parts
+    else:
+        parts = avatars.randomize(earned) if "random" in request.GET else avatars.clean(request.GET)
     if parts is None:
         return HttpResponseBadRequest()
     return render(request, "play/avatar_panels.html", {
@@ -339,6 +343,22 @@ def avatar_preview_view(request):
         "preview": avatars.svg(parts, 140),
         "oob": True,
     })
+
+
+@require_http_methods(["POST"])
+@login_required(login_url='/login/')
+@newrelic.agent.function_trace()
+def looks_view(request):
+    """Save what's in the editor as a look, or delete one; answers with the row of looks."""
+    earned, _ = achievements.evaluate(request.user)
+    if "delete" in request.POST:
+        get_object_or_404(request.user.looks, pk=request.POST["delete"]).delete()
+    else:
+        parts = avatars.clean(request.POST, earned)
+        if parts is None or not avatars.looks(request.user, earned)["room"]:
+            return HttpResponseBadRequest()
+        request.user.looks.get_or_create(parts=parts)
+    return render(request, "play/avatar_looks.html", {"looks": avatars.looks(request.user, earned)})
 
 
 @newrelic.agent.function_trace()

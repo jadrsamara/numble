@@ -174,6 +174,12 @@ class Avatar(models.Model):
     parts = models.JSONField(default=dict)
 
 
+class Look(models.Model):
+    """An avatar saved for later; only its player sees it. How many fit is in avatars.py."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="looks")
+    parts = models.JSONField(default=dict)
+
+
 class Follow(models.Model):
     """`follower` follows `following`; two players who follow each other are friends."""
     follower = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="following_set")

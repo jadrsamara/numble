@@ -1,0 +1,10 @@
+{% for look in looks.saved %}
+<div class="av-look">
+    <button type="button" title="Try this look" hx-get="{% url 'play:avatar_preview_view' %}" hx-target="#av-panels"
+        hx-params="tab,look" hx-include="closest form" hx-vals='{"look": {{ look.id }}}'>{{ look.picture }}</button>
+    <button type="button" class="av-look-x" aria-label="Delete this look" title="Delete this look" hx-post="{% url 'play:looks_view' %}" hx-target="#av-looks"
+        hx-params="delete" hx-vals='{"delete": {{ look.id }}}' hx-confirm="Delete this look?">×</button>
+</div>
+{% endfor %}
+{% if looks.room %}<button type="button" class="av-look av-look-add" hx-post="{% url 'play:looks_view' %}" hx-target="#av-looks"><b>+</b>Save look</button>{% endif %}
+{% for badge in looks.locked %}<div class="av-look av-look-add" title="Unlock with {{ badge.name }} ({{ badge.tier }})">🔒<small>{{ badge.text }}</small></div>{% endfor %}

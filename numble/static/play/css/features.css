@@ -124,6 +124,14 @@ a.nb-card:hover { border-color: #3f6fd8; }
 .av-unlocks { display: flex; flex-wrap: wrap; gap: .15rem .9rem; margin: .4rem 0 0; font-size: .75rem; color: var(--bs-secondary-color); }
 .av-unlocks:empty { display: none; }
 .av-note { margin-top: 1rem; }
+#av-looks { display: flex; gap: .6rem; overflow-x: auto; scrollbar-width: thin; padding: .5rem .5rem .6rem 0; margin-bottom: .5rem; }
+.av-look { position: relative; flex: 0 0 68px; height: 68px; }
+.av-look > button:first-child { padding: 0; border: 2px solid transparent; border-radius: 50%; background: none; line-height: 0; }
+.av-look > button:first-child:hover { border-color: #3f6fd8; }
+.av-look-x { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; padding: 0; border: 1px solid var(--bs-border-color); border-radius: 50%; background: var(--bs-body-bg); color: var(--bs-body-color); line-height: 1; }
+.av-look-add { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 1px dashed var(--bs-secondary-color); border-radius: .8rem; background: none; color: inherit; font-size: .75rem; line-height: 1.1; text-align: center; }
+.av-look-add b { font-size: 1.3rem; }
+button.av-look-add:hover { border-color: #3f6fd8; }
 
 /* leaderboard */
 .lb-avatar { width: 32px; padding-right: 0 !important; }

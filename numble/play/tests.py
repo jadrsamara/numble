@@ -871,6 +871,37 @@ class AvatarTests(TestCase):
         self.assertNotContains(page, 'type="radio" name="hat"')
         self.assertContains(page, '<input type="hidden" name="hat" value="cowboy">', html=False)
 
+    def test_saved_looks(self):
+        def add(client=self.client, **parts):
+            return client.post("/account/avatar/looks/", {**avatars.DEFAULT, **parts})
+
+        looks = self.user.looks
+        self.assertContains(add(hair="spiky"), "Delete this look")
+        self.assertFalse(Avatar.objects.filter(user=self.user).exists())  # saving a look doesn't change what you wear
+        add(hair="spiky")  # the same look again
+        self.assertEqual(looks.count(), 1)
+        add(hair="curly")
+        self.assertNotContains(add(hair="afro"), "Save look</button>")
+        self.assertEqual(add(hair="long").status_code, 400)  # three for everyone
+        with mock.patch.object(achievements, "evaluate", return_value=({("regular", "bronze"): None}, {})):
+            self.assertEqual(add(hair="long").status_code, 200)  # one more with the badge
+        self.assertEqual(looks.count(), 4)
+
+        spiky = looks.get(parts__hair="spiky")
+        page = self.client.get("/account/avatar/preview/", {"look": spiky.pk, "tab": "hair"}).content.decode()
+        self.assertRegex(page, 'value="spiky" checked')
+        other = logged_in_client("other")
+        self.assertEqual(other.get("/account/avatar/preview/", {"look": spiky.pk}).status_code, 404)
+        self.assertEqual(other.post("/account/avatar/looks/", {"delete": spiky.pk}).status_code, 404)
+        self.assertEqual(self.client.post("/account/avatar/looks/", {"delete": spiky.pk}).status_code, 200)
+        self.assertEqual(looks.count(), 3)
+        self.assertEqual(add(hat="crown").status_code, 400)  # locked parts can't be saved
+        self.assertEqual(Client().post("/account/avatar/looks/", avatars.DEFAULT).status_code, 302)
+
+    def test_looks_unlock_with_real_badges(self):
+        for code, tier in avatars.LOOK_BADGES:
+            self.assertIn("One more look", [label for label, _, _ in avatars.unlocks(code)[tier]])
+
     def test_face_shape(self):
         self.assertContains(self.client.get("/account/avatar/?tab=face"), "Face shape")
         self.save(face_shape="slim")
