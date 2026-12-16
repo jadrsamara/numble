@@ -22,7 +22,6 @@ import newrelic.agent
 
 from secrets import token_urlsafe
 
-from custom_log_handler import redact_url
 
 from .models import (Achievement, Avatar, Challenge, Follow, Game, Leaderboard, PastDaily, Reaction, Streak, ResetPassword, new_reactions,
                      counted_games, current_streak, dailies_won, friend_ids)
@@ -1309,26 +1308,11 @@ def send_reset_password_email(email, username, token, request):
         data=json.dumps(payload)
     )
 
-    # log response
-    if response.status_code == 200:
-        logger_message = f'password reset email requested, {response.status_code} '+str({
-            "user": str(username),
-            "email": email,
-            "response": response.json(),
-            "payload": redact_url(json.dumps(payload))
-        })
-        request_logger.info(logger_message, extra={'request': request, "logger_message": logger_message})
-        return True
-    else:
-        logger_message = f'password reset email requested, {response.status_code} '+str({
-            "user": str(username),
-            "email": email,
-            "response": response.json(),
-            "payload": redact_url(json.dumps(payload))
-        })
-        request_logger.warning(logger_message, extra={'request': request, "logger_message": logger_message})
-        return False
-    
+    sent = response.status_code == 200
+    logger_message = f'password reset email for {username}: {"sent" if sent else "failed"}, {response.status_code}'
+    request_logger.log(logging.INFO if sent else logging.WARNING, logger_message, extra={'request': request, "logger_message": logger_message})
+    return sent
+
 
 @newrelic.agent.function_trace()
 def password_reset_submit_view(request):
