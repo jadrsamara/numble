@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, login, logout, update_session_auth
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Max, Q, prefetch_related_objects
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from collections import Counter
@@ -477,18 +477,22 @@ def remove_follower_view(request, username):
 
 @newrelic.agent.function_trace()
 def follow_list_view(request, username, followers):
-    """Who follows `username` (followers=True), or whom they follow; friends are marked."""
+    """Who follows `username` (followers=True), or whom they follow, latest first; friends and your new followers are marked."""
     profile_user = find_user(username)
+    new = []
     if followers:
-        people = User.objects.filter(following_set__following=profile_user)
+        follows = Follow.objects.filter(following=profile_user).select_related("follower__avatar").order_by("-created_at")
         if request.user == profile_user:
-            Follow.objects.filter(following=profile_user, seen=False).update(seen=True)
+            new = [f.pk for f in follows if not f.seen]
+            Follow.objects.filter(pk__in=new).update(seen=True)
+        people = [{"user": f.follower, "new": f.pk in new, "when": f.created_at} for f in follows]
     else:
-        people = User.objects.filter(follower_set__follower=profile_user)
+        follows = Follow.objects.filter(follower=profile_user).select_related("following__avatar").order_by("-created_at")
+        people = [{"user": f.following} for f in follows]
     return render(request, "play/follow_list.html", {
         "profile_user": profile_user,
         "followers": followers,
-        "people": people.select_related("avatar").order_by("username"),
+        "people": people,
         "friends": friend_ids(profile_user),
     })
 
@@ -497,14 +501,20 @@ def follow_list_view(request, username, followers):
 @newrelic.agent.function_trace()
 def feed_view(request):
     """The last two weeks of wins, losses and new badges from the players you follow, with their 👏
-    (your own show up once someone claps for them)."""
+    (your own show up once someone claps for them). Those with new reactions come first, the latest reaction on top."""
     since = timezone.now().date() - datetime.timedelta(days=14)
     followed = list(Follow.objects.filter(follower=request.user).values_list("following_id", flat=True))
     shown = Q(user__in=followed) | Q(user=request.user, reaction__isnull=False)
-    games = (Game.objects.filter(shown, game_completed=True, date__gte=since).distinct()
-             .select_related("user__avatar").order_by("-pk")[:50])
-    badges = (Achievement.objects.filter(shown, game__date__gte=since).distinct()
-              .select_related("user__avatar", "game").order_by("-game_id")[:50])
+    new = {"game": {}, "achievement": {}}  # the reactions you haven't seen, per game and badge
+    unseen = list(new_reactions(request.user).select_related("user").order_by("pk"))
+    for r in unseen:
+        new["game" if r.game_id else "achievement"].setdefault(r.game_id or r.achievement_id, []).append(r)
+
+    games = Game.objects.filter(game_completed=True).select_related("user__avatar").order_by("-pk")
+    games = [*games.filter(pk__in=new["game"]), *games.filter(shown, date__gte=since).exclude(pk__in=new["game"]).distinct()[:50]]
+    badges = Achievement.objects.filter(game__isnull=False).select_related("user__avatar", "game").order_by("-game_id")
+    badges = [*badges.filter(pk__in=new["achievement"]),
+              *badges.filter(shown, game__date__gte=since).exclude(pk__in=new["achievement"]).distinct()[:50]]
 
     def finished(game):
         return utc_datetime(game.date, game.start_time) + (game.duration or datetime.timedelta())
@@ -512,10 +522,13 @@ def feed_view(request):
     items = [{"when": finished(g), "user": g.user, "game": g, "clap": ("game", g.pk)} for g in games]
     items += [{"when": finished(a.game), "user": a.user, "badge": achievements.badge(a.code, a.tier), "game": a.game,
                "clap": ("achievement", a.pk)} for a in badges]
-    items.sort(key=lambda item: item["when"], reverse=True)
+    for item in items:
+        kind, pk = item["clap"]
+        item["new"] = new[kind].get(pk, [])
+    items.sort(key=lambda item: (item["new"][-1].pk if item["new"] else 0, item["when"]), reverse=True)
     items = items[:50]
     add_reactions(items, request.user)
-    new_reactions(request.user).update(seen=True)
+    Reaction.objects.filter(pk__in=[r.pk for r in unseen]).update(seen=True)
     return render(request, "play/feed.html", {"items": items, "follows_anyone": bool(followed), "emojis": Reaction.EMOJIS})
 
 
@@ -728,13 +741,40 @@ def challenge_shared_view(request, game_id):
     return HttpResponse(status=204)
 
 
+def ranked_games(original, request):
+    """Everyone's game on a challenge puzzle, best first."""
+    games = [original] + [c.game for c in original.challenges.all()]
+    for game in games:
+        time_out_if_expired(game, request)
+    return sorted(games, key=lambda g: (not g.game_won, not g.game_completed, g.number_of_tries, g.duration or datetime.timedelta.max))
+
+
+def challenge_history(player, request, limit):
+    """The challenges `player` took, and their puzzles that others took, latest first."""
+    puzzles = Game.objects.filter(Q(user=player, challenges__isnull=False) | Q(challenges__game__user=player)).values("pk")
+    history = []
+    for original in (Game.objects.filter(pk__in=puzzles).annotate(latest=Max("challenges")).order_by("-latest")
+                     .select_related("user__avatar").prefetch_related("challenges__game__user__avatar")[:limit]):
+        games = ranked_games(original, request)
+        mine = next(g for g in games if g.user_id == player.pk)
+        history.append({"original": original, "mine": mine, "place": games.index(mine) + 1, "players": len(games),
+                        "others": [g.user for g in games if g != mine]})
+    return history
+
+
+@newrelic.agent.function_trace()
+def challenges_view(request, username):
+    profile_user = find_user(username)
+    return render(request, "play/challenges.html", {"profile_user": profile_user, "challenges": challenge_history(profile_user, request, 50)})
+
+
 @login_required(login_url='/login/')
 @newrelic.agent.function_trace()
 def challenge_board_view(request, game_id):
     """A challenge puzzle's results, best first, with its link to send to friends."""
     original = puzzle_original(game_id)
-    games = [original] + [c.game for c in original.challenges.select_related("game__user__avatar")]
-    games.sort(key=lambda g: (not g.game_won, not g.game_completed, g.number_of_tries, g.duration or datetime.timedelta.max))
+    prefetch_related_objects([original], "challenges__game__user__avatar")
+    games = ranked_games(original, request)
     return render(request, "play/challenge_board.html", {
         "original": original, "games": games, "played": any(g.user == request.user for g in games),
         "link": request.build_absolute_uri(reverse("play:challenge_view", args=[original.pk])),
@@ -1098,6 +1138,7 @@ def user_profile(request, username):
             "is_same_user": is_same_user,
             "profile_user": profile_user,
             "game_history": game_history,
+            "challenges": challenge_history(profile_user, request, 5),
             "profile_initials": profile_initials,
             "followers_count": Follow.objects.filter(following=profile_user).count(),
             "following_count": Follow.objects.filter(follower=profile_user).count(),

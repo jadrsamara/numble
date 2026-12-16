@@ -40,8 +40,8 @@
     <link rel="stylesheet" href="{% static 'play/css/style.css' %}?v=0.0.6">
     <link rel="stylesheet" href="{% static 'play/css/game.css' %}?v=0.0.3">
     <link rel="stylesheet" href="{% static 'play/css/profile.css' %}?v=0.0.1">
-    <link rel="stylesheet" href="{% static 'play/css/features.css' %}?v=28">
-    <link rel="stylesheet" href="{% static 'play/css/themes.css' %}?v=17">
+    <link rel="stylesheet" href="{% static 'play/css/features.css' %}?v=31">
+    <link rel="stylesheet" href="{% static 'play/css/themes.css' %}?v=18">
     <meta charset="utf-8">
     <meta name="description" content="Numble.One (نمبل) is a number guessing game like Wordle, offering normal play with visual hints, blind play, and daily challenges. Test your mind with visual cues and addictive gameplay!">
     <meta name="author" content="Jad Samara">
@@ -73,6 +73,7 @@
                             <li><a class="dropdown-item" href="{% url 'play:user_profile' request.user.username %}">{% avatar request.user 22 "👤" %} Profile</a></li>
                             <li><a class="dropdown-item" href="{% url 'play:followers_view' request.user.username %}">👥 Followers{% if new_follower_count %}<span class="nb-count" title="New followers">{{ new_follower_count }}</span>{% endif %}</a></li>
                             <li><a class="dropdown-item" href="{% url 'play:achievements_view' request.user.username %}">🏅 Achievements</a></li>
+                            <li><a class="dropdown-item" href="{% url 'play:challenges_view' request.user.username %}">⚔️ Challenges</a></li>
                             <li><a class="dropdown-item" href="{% url 'play:stats_view' request.user.username %}">📊 Stats</a></li>
                             <li><hr class="dropdown-divider"></li>
                             <li><a class="dropdown-item" href="{% url 'play:logout_view' %}">↪ Log out</a></li>
@@ -153,7 +154,7 @@
 
     </footer>
     {{ event_rows|json_script:"nb-events" }}
-    <script src="{% static 'play/js/themes.js' %}?v=12"></script>
+    <script src="{% static 'play/js/themes.js' %}?v=13"></script>
 </body>
 
 <script>

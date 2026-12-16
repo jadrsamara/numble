@@ -1,0 +1,1 @@
+{% load custom_template_tags %}{% if g.game_won %}{{ g.number_of_tries }} 🎯 · {{ g.duration|convert_to_readable_time }}{% elif g.game_completed %}<span class="text-body-secondary">lost</span>{% else %}<span class="text-body-secondary">playing…</span>{% endif %}

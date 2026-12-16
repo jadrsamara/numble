@@ -1,0 +1,12 @@
+{# A player's challenges, one row each: their place, the puzzle, who else played it and their own result. #}
+{% load custom_template_tags %}
+<div class="nb-board mb-3">
+    {% for c in challenges %}
+    <a class="nb-board-row nb-history" href="{% url 'play:challenge_board_view' c.original.pk %}">
+        <b class="nb-rank" title="Place {{ c.place }} of {{ c.players }}">{% if c.mine.game_completed %}{% include "play/medal.html" with place=c.place g=c.mine %}{% else %}⏳{% endif %}</b>
+        <span class="nb-vs">vs <b>{% for other in c.others|slice:":2" %}{{ other.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</b>{% if c.players > 3 %} +{{ c.players|add:"-3" }}{% endif %}
+            <small class="text-body-secondary"><span class="fd-mode fd-{{ c.original.game_mode }}">{{ c.original.game_mode }}</span> {{ c.mine.date|date:"M j, Y" }}</small></span>
+        <span class="ms-auto text-nowrap">{% include "play/challenge_result.html" with g=c.mine %}</span>
+    </a>
+    {% endfor %}
+</div>

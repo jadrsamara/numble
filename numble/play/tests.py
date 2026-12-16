@@ -14,7 +14,9 @@ from unittest import mock
 
 from django.contrib.auth.models import User
 from django.contrib.sessions.models import Session
+from django.db import connection
 from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
@@ -1029,6 +1031,18 @@ class SocialTests(TestCase):
         self.assertContains(Client().get("/user/alice/followers/"), "No followers yet.")
         self.assertEqual(Client().get("/user/nobody/followers/").status_code, 404)
 
+    def test_new_followers_come_first_and_are_marked_once(self):
+        def rows(client):
+            return [(p["user"].username, p["new"]) for p in client.get("/user/bobby/followers/").context["people"]]
+
+        self.alice.post("/user/bobby/follow/")
+        self.assertEqual(rows(self.bob), [("alice", True)])
+        for name in ["zoe", "carol"]:
+            logged_in_client(name).post("/user/bobby/follow/")
+        self.assertEqual(rows(self.alice), [("carol", False), ("zoe", False), ("alice", False)])  # only bobby sees what's new to him
+        self.assertEqual(rows(self.bob), [("carol", True), ("zoe", True), ("alice", False)])
+        self.assertNotContains(self.bob.get("/user/bobby/followers/"), "nb-fresh")
+
     def test_new_follower_marker_until_seen(self):
         self.follow(self.alice, "bobby")
         self.assertContains(self.bob.get("/play/"), 'title="New followers">1<')
@@ -1594,6 +1608,45 @@ class ChallengeTests(TestCase):
         self.assertFalse(Leaderboard.objects.filter(user=bob).exists())
         self.assertFalse(Achievement.objects.filter(user=bob).exists())
 
+    def test_history(self):
+        def history(client, name, page="challenges/"):
+            return client.get(f"/user/{name}/{page}").context["challenges"]
+
+        self.assertContains(self.alice.get("/user/alice/challenges/"), "No challenges yet")  # her game alone isn't one
+        win(self.bob, self.accept(self.bob, self.original))
+        carol = logged_in_client("carol")
+        playing = self.accept(carol, self.original)
+        second = start_game(self.alice, "easy")
+        win(self.alice, second)
+        self.accept(self.bob, second)
+
+        self.assertEqual([c["original"] for c in history(self.alice, "alice")], [second, self.original])  # latest first
+        self.assertEqual([(c["place"], c["players"]) for c in history(self.alice, "alice")], [(1, 2), (2, 3)])
+        self.assertEqual([u.username for u in history(self.bob, "bobby")[1]["others"]], ["alice", "carol"])
+        self.assertEqual(len(history(self.bob, "bobby", "")), 2)  # and on the profile
+        self.assertContains(carol.get("/user/carol/challenges/"), "playing…")
+        self.assertEqual(Client().get("/user/alice/challenges/").status_code, 200)
+
+        Game.objects.filter(pk=playing.pk).update(expire_date=timezone.now().date() - datetime.timedelta(days=1))
+        page = carol.get("/user/carol/challenges/")
+        self.assertContains(page, "lost")
+        self.assertNotContains(page, "playing…")
+
+    def test_history_takes_the_same_queries_however_long_it_is(self):
+        def queries():
+            with CaptureQueriesContext(connection) as found:
+                self.alice.get("/user/alice/challenges/")
+            return len(found)
+
+        self.accept(self.bob, self.original)
+        one = queries()
+        for n in range(3):
+            game = start_game(self.alice, "easy")
+            win(self.alice, game)
+            self.accept(self.bob, game)
+        self.accept(logged_in_client("carol"), self.original)
+        self.assertEqual(queries(), one)
+
     def test_links_lead_to_the_first_player_and_need_a_login(self):
         game = self.accept(self.bob, self.original)
         win(self.bob, Game.objects.get(pk=game.pk))
@@ -1647,6 +1700,26 @@ class ClapTests(TestCase):
 
     def clap(self, client, **target):
         return client.post("/feed/clap/", target)
+
+    def test_new_reactions_come_first_and_are_marked_once(self):
+        def rows():
+            return [(i["clap"], [f"{r.emoji} {r.user.username}" for r in i["new"]]) for i in self.bob.get("/feed/").context["items"]]
+
+        second = start_game(self.bob, "medium")
+        win(self.bob, second)
+        carol = logged_in_client("carol")
+        self.clap(self.alice, game=second.pk)
+        self.bob.get("/feed/")
+        Game.objects.filter(pk=self.game.pk).update(date=timezone.now().date() - datetime.timedelta(days=40))  # shown however old
+        self.clap(self.alice, game=self.game.pk)
+        self.clap(carol, game=self.game.pk, emoji="🔥")
+        badge = Achievement.objects.filter(user__username="bobby").first()
+        self.clap(carol, achievement=badge.pk)
+
+        self.assertEqual(rows(), [(("achievement", badge.pk), ["👏 carol"]),
+                                  (("game", self.game.pk), ["👏 alice", "🔥 carol"]), (("game", second.pk), [])])
+        self.assertTrue(all(not new for _, new in rows()))  # seen now
+        self.assertNotContains(self.bob.get("/feed/"), "nb-fresh")
 
     def test_clap_a_game_and_a_badge_then_take_it_back(self):
         self.assertContains(self.alice.get("/feed/"), 'hx-post="/feed/clap/"')
