@@ -37,7 +37,7 @@ html[data-bs-theme=dark][data-theme] .form-select, html[data-bs-theme=dark][data
 html[data-theme] a:not(.btn_, .btn, .nav-link, .dropdown-item, .navbar-brand, .th-cta, .th-join, .fd-mode, .nb-card, .st-modes a.active, .card-img-overlay a:not(.btn_)) { color: var(--th-link) !important; }
 html[data-theme] .card-img-overlay a:not(.btn_) { color: inherit !important; }
 /* solid panels (badges, profile, history) instead of see-through ones; muted text and outline buttons stay readable */
-html[data-theme] :is(.nb-card, .ach-tier, .card:not(:has(.card-img-overlay))) { background: var(--th-panel) !important; --bs-card-bg: var(--th-panel); }
+html[data-theme] :is(.nb-card, .nb-duel, .ach-tier, .card:not(:has(.card-img-overlay))) { background: var(--th-panel) !important; --bs-card-bg: var(--th-panel); }
 html[data-theme] .ach-tier.ach-earned { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--th-accent) 45%, transparent); }
 html[data-bs-theme=dark][data-theme] { --bs-secondary-color: rgba(236, 239, 243, .86); }
 html[data-bs-theme=dark][data-theme] .nb-text-bronze { color: #f2b27c; }  html[data-bs-theme=dark][data-theme] .nb-text-silver { color: #d5dde6; }  html[data-bs-theme=dark][data-theme] .nb-text-gold { color: #ffd54a; }

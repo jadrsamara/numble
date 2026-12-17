@@ -482,13 +482,13 @@ def follow_list_view(request, username, followers):
     profile_user = find_user(username)
     new = []
     if followers:
-        follows = Follow.objects.filter(following=profile_user).select_related("follower__avatar").order_by("-created_at")
+        follows = Follow.objects.filter(following=profile_user).select_related("follower__avatar").order_by("-created_at", "-pk")
         if request.user == profile_user:
             new = [f.pk for f in follows if not f.seen]
             Follow.objects.filter(pk__in=new).update(seen=True)
         people = [{"user": f.follower, "new": f.pk in new, "when": f.created_at} for f in follows]
     else:
-        follows = Follow.objects.filter(follower=profile_user).select_related("following__avatar").order_by("-created_at")
+        follows = Follow.objects.filter(follower=profile_user).select_related("following__avatar").order_by("-created_at", "-pk")
         people = [{"user": f.following} for f in follows]
     return render(request, "play/follow_list.html", {
         "profile_user": profile_user,
@@ -759,7 +759,8 @@ def challenge_history(player, request, limit):
         games = ranked_games(original, request)
         mine = next(g for g in games if g.user_id == player.pk)
         history.append({"original": original, "mine": mine, "place": games.index(mine) + 1, "players": len(games),
-                        "others": [g.user for g in games if g != mine]})
+                        "others": [g.user for g in games if g != mine],
+                        "won": mine == games[0] and mine.game_won and all(g.game_completed for g in games)})
     return history
 
 
