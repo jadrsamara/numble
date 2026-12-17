@@ -482,13 +482,13 @@ def follow_list_view(request, username, followers):
     profile_user = find_user(username)
     new = []
     if followers:
-        follows = Follow.objects.filter(following=profile_user).select_related("follower__avatar").order_by("-created_at")
+        follows = Follow.objects.filter(following=profile_user).select_related("follower__avatar").order_by("-created_at", "-pk")
         if request.user == profile_user:
             new = [f.pk for f in follows if not f.seen]
             Follow.objects.filter(pk__in=new).update(seen=True)
         people = [{"user": f.follower, "new": f.pk in new, "when": f.created_at} for f in follows]
     else:
-        follows = Follow.objects.filter(follower=profile_user).select_related("following__avatar").order_by("-created_at")
+        follows = Follow.objects.filter(follower=profile_user).select_related("following__avatar").order_by("-created_at", "-pk")
         people = [{"user": f.following} for f in follows]
     return render(request, "play/follow_list.html", {
         "profile_user": profile_user,
@@ -759,14 +759,15 @@ def challenge_history(player, request, limit):
         games = ranked_games(original, request)
         mine = next(g for g in games if g.user_id == player.pk)
         history.append({"original": original, "mine": mine, "place": games.index(mine) + 1, "players": len(games),
-                        "others": [g.user for g in games if g != mine]})
+                        "others": [g.user for g in games if g != mine],
+                        "won": mine == games[0] and mine.game_won and all(g.game_completed for g in games)})
     return history
 
 
 @newrelic.agent.function_trace()
 def challenges_view(request, username):
     profile_user = find_user(username)
-    return render(request, "play/challenges.html", {"profile_user": profile_user, "challenges": challenge_history(profile_user, request, 50)})
+    return render(request, "play/challenges.html", {"profile_user": profile_user, "challenges": challenge_history(profile_user, request, 20)})
 
 
 @login_required(login_url='/login/')
@@ -1135,11 +1136,11 @@ def user_profile(request, username):
         request,
         template_name,
         {
-            "badges": achievements.badges(found)[:12],  # the hardest; CSS shows as many as fit in one row
+            "badges": achievements.badges(found)[:16],  # the hardest; CSS shows as many as fit in one or two rows
             "is_same_user": is_same_user,
             "profile_user": profile_user,
             "game_history": game_history,
-            "challenges": challenge_history(profile_user, request, 5),
+            "challenges": challenge_history(profile_user, request, 3),
             "profile_initials": profile_initials,
             "followers_count": Follow.objects.filter(following=profile_user).count(),
             "following_count": Follow.objects.filter(follower=profile_user).count(),

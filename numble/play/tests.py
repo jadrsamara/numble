@@ -720,7 +720,7 @@ class AchievementTests(TestCase):
         found[("flawless", "silver")] = None
         with mock.patch.object(achievements, "evaluate", return_value=(found, {})):
             page = self.client.get("/user/player1/").content.decode()
-        self.assertEqual(page.count('class="nb-tile"'), 12)  # CSS shows as many as fit in one row
+        self.assertEqual(page.count('class="nb-tile"'), 16)  # CSS shows as many as fit in one row
         self.assertLess(page.index("Flawless"), page.index("Lightning"))  # silver before bronze
 
     def test_every_badge_draws_valid_svg(self):
@@ -1643,13 +1643,17 @@ class ChallengeTests(TestCase):
         self.assertEqual([(c["place"], c["players"]) for c in history(self.alice, "alice")], [(1, 2), (2, 3)])
         self.assertEqual([u.username for u in history(self.bob, "bobby")[1]["others"]], ["alice", "carol"])
         self.assertEqual(len(history(self.bob, "bobby", "")), 2)  # and on the profile
-        self.assertContains(carol.get("/user/carol/challenges/"), "playing…")
+        self.assertContains(carol.get("/user/carol/challenges/"), "Playing")
         self.assertEqual(Client().get("/user/alice/challenges/").status_code, 200)
 
         Game.objects.filter(pk=playing.pk).update(expire_date=timezone.now().date() - datetime.timedelta(days=1))
         page = carol.get("/user/carol/challenges/")
-        self.assertContains(page, "lost")
-        self.assertNotContains(page, "playing…")
+        self.assertContains(page, "Lost")
+        self.assertNotContains(page, "Playing")
+
+        self.assertEqual([c["won"] for c in history(self.alice, "alice")], [False, False])  # first, but bob is still playing
+        Game.objects.filter(user__username="bobby", game_completed=False).update(expire_date=timezone.now().date() - datetime.timedelta(days=1))
+        self.assertEqual([c["won"] for c in history(self.alice, "alice")], [True, False])
 
     def test_history_takes_the_same_queries_however_long_it_is(self):
         def queries():

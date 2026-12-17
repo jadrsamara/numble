@@ -20,12 +20,15 @@
 .form-hint { font-size: .85rem; color: var(--bs-secondary-color); margin-bottom: .5rem; }
 
 /* achievements */
-/* one row: as many badges as fit (about 5 on a phone, up to 12 on desktop); rows past the first get no height */
+/* one row of as many badges as fit, two next to the challenges on wide screens; later rows get no height,
+   and the clip hides their top edge */
 .badge-list {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); grid-auto-rows: 0; grid-template-rows: auto;
-  column-gap: .4rem; overflow: hidden; margin-bottom: .75rem;
+  column-gap: .4rem; overflow: hidden; clip-path: inset(0 0 4px); margin-bottom: .75rem;
 }
+.badge-list .nb-tile { padding-bottom: 4px; }
 @media (min-width: 768px) { .badge-list { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } }
+@media (min-width: 992px) { .badge-list { grid-template-rows: auto auto; row-gap: .5rem; } }
 .nb-tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .15rem; font-size: .8rem; line-height: 1.15; }
 .nb-tile .nb-name { overflow-wrap: anywhere; }
 .nb-inline { display: inline-flex; flex-direction: row; gap: .35rem; vertical-align: middle; font-size: .9rem; }
@@ -216,10 +219,14 @@ button.av-look-add:hover { border-color: #3f6fd8; }
 .nb-board-row.me { background: rgba(85, 172, 238, .12); }
 .nb-rank { width: 1.6rem; text-align: center; }
 .nb-board-name { font-weight: 600; text-decoration: none; }
-.nb-history { color: inherit !important; text-decoration: none; }
-.nb-history:hover { background: var(--bs-tertiary-bg); }
-.nb-vs { min-width: 0; overflow-wrap: anywhere; }
-.nb-vs small { display: block; }
+.nb-duels { display: grid; gap: .6rem; }
+.nb-duel { position: relative; display: flex; align-items: center; gap: .75rem; padding: .5rem .9rem; border: 1px solid var(--bs-border-color); border-left: 4px solid #adb5bd; border-radius: .8rem; }
+.nb-duel.won { border-left-color: #2ecc71; }
+.nb-duel:hover { border-color: currentColor; }
+.nb-vs { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nb-vs a { background: transparent; }
+.nb-vs small, .nb-outcome small { display: block; }
+.nb-outcome { text-align: right; white-space: nowrap; }
 .nb-fun { padding: .5rem .8rem; border-radius: .6rem; background: rgba(85, 172, 238, .12); }
 .nb-archive-link { display: inline-block; margin-top: .9rem; font-size: .9rem; }
 .nb-archive { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .5rem; }

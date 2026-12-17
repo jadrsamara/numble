@@ -66,24 +66,28 @@
 
     <p class="text-end mb-2"><a href="{% url 'play:stats_view' profile_user.username %}">📊 All stats →</a></p>
 
-    <div class="section-head">
-        <h3>Achievements</h3>
-        <a href="{% url 'play:achievements_view' profile_user.username %}">See all →</a>
+    <div class="row gy-4">
+        <div class="col-lg-7">
+            <div class="section-head">
+                <h3>Achievements</h3>
+                <a href="{% url 'play:achievements_view' profile_user.username %}">See all →</a>
+            </div>
+            {% if badges %}
+            <div class="badge-list">
+                {% for badge in badges %}<a href="{% url 'play:achievement_view' profile_user.username badge.code %}">{% include "play/badge.html" %}</a>{% endfor %}
+            </div>
+            {% else %}
+            <h5>No achievements yet</h5>
+            {% endif %}
+        </div>
+        <div class="col-lg-5">
+            <div class="section-head">
+                <h3>Challenges</h3>
+                {% if challenges %}<a href="{% url 'play:challenges_view' profile_user.username %}">See all →</a>{% endif %}
+            </div>
+            {% if challenges %}{% include "play/challenge_rows.html" %}{% else %}<h5>No challenges yet</h5>{% endif %}
+        </div>
     </div>
-    {% if badges %}
-    <div class="badge-list">
-        {% for badge in badges %}<a href="{% url 'play:achievement_view' profile_user.username badge.code %}">{% include "play/badge.html" %}</a>{% endfor %}
-    </div>
-    {% else %}
-    <h5>No achievements yet</h5>
-    {% endif %}
-    <br>
-
-    <div class="section-head">
-        <h3>Challenges</h3>
-        {% if challenges %}<a href="{% url 'play:challenges_view' profile_user.username %}">See all →</a>{% endif %}
-    </div>
-    {% if challenges %}{% include "play/challenge_rows.html" %}{% else %}<h5>No challenges yet</h5>{% endif %}
     <br>
 
     <h3>Game History</h3>

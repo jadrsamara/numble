@@ -1,12 +1,19 @@
-{# A player's challenges, one row each: their place, the puzzle, who else played it and their own result. #}
+{# A player's challenges, one card each: who else played the puzzle, the player's place and their result. #}
 {% load custom_template_tags %}
-<div class="nb-board mb-3">
+<div class="nb-duels">
     {% for c in challenges %}
-    <a class="nb-board-row nb-history" href="{% url 'play:challenge_board_view' c.original.pk %}">
-        <b class="nb-rank" title="Place {{ c.place }} of {{ c.players }}">{% if c.mine.game_completed %}{% include "play/medal.html" with place=c.place g=c.mine %}{% else %}⏳{% endif %}</b>
-        <span class="nb-vs">vs <b>{% for other in c.others|slice:":2" %}{{ other.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</b>{% if c.players > 3 %} +{{ c.players|add:"-3" }}{% endif %}
-            <small class="text-body-secondary"><span class="fd-mode fd-{{ c.original.game_mode }}">{{ c.original.game_mode }}</span> {{ c.mine.date|date:"M j, Y" }}</small></span>
-        <span class="ms-auto text-nowrap">{% include "play/challenge_result.html" with g=c.mine %}</span>
-    </a>
+    <div class="nb-duel{% if c.won %} won{% endif %}">
+        <span class="fd-avatar">{% avatar c.others.0 40 "👤" %}</span>
+        <div class="nb-vs">
+            vs <a class="fd-name stretched-link" href="{% url 'play:challenge_board_view' c.original.pk %}">{% for other in c.others|slice:":2" %}{{ other.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</a>{% if c.players > 3 %} +{{ c.players|add:"-3" }}{% endif %}
+            <small class="text-body-secondary"><span class="fd-mode fd-{{ c.original.game_mode }}">{{ c.original.game_mode }}</span> {{ c.mine.date|date:"M j, Y" }}</small>
+        </div>
+        <div class="nb-outcome">
+            {% if c.mine.game_won %}
+            <b>{% if c.place <= 3 %}{% include "play/medal.html" with place=c.place g=c.mine %} {% endif %}{% if c.won %}<span class="green-text">Won</span>{% else %}{{ c.place }} of {{ c.players }}{% endif %}</b>
+            <small>{% include "play/challenge_result.html" with g=c.mine %}</small>
+            {% else %}<b>{% if c.mine.game_completed %}❌ Lost{% else %}⏳ Playing{% endif %}</b>{% endif %}
+        </div>
+    </div>
     {% endfor %}
 </div>
