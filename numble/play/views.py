@@ -1135,7 +1135,7 @@ def user_profile(request, username):
         request,
         template_name,
         {
-            "badges": achievements.badges(found)[:12],  # the hardest; CSS shows as many as fit in one or two rows
+            "badges": achievements.badges(found)[:16],  # the hardest; CSS shows as many as fit in one or two rows
             "is_same_user": is_same_user,
             "profile_user": profile_user,
             "game_history": game_history,

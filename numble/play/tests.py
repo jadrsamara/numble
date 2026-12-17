@@ -720,7 +720,7 @@ class AchievementTests(TestCase):
         found[("flawless", "silver")] = None
         with mock.patch.object(achievements, "evaluate", return_value=(found, {})):
             page = self.client.get("/user/player1/").content.decode()
-        self.assertEqual(page.count('class="nb-tile"'), 12)  # CSS shows as many as fit in one row
+        self.assertEqual(page.count('class="nb-tile"'), 16)  # CSS shows as many as fit in one row
         self.assertLess(page.index("Flawless"), page.index("Lightning"))  # silver before bronze
 
     def test_every_badge_draws_valid_svg(self):
