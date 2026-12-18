@@ -5,6 +5,8 @@ Run from the numble/ folder that contains manage.py:
 """
 import datetime
 import gzip
+import time
+import threading
 import json
 import logging
 import random
@@ -1327,6 +1329,10 @@ def set_start(game, minutes_ago, expires_in_minutes=15):
                                            expire_date=expire.date(), expire_time=expire.time())
 
 
+def utc_start(game):
+    return datetime.datetime.combine(game.date, game.start_time, tzinfo=datetime.timezone.utc)
+
+
 def digits_not_in(number, count=4):
     return "".join([d for d in "0123456789" if d not in number][:count])
 
@@ -1394,6 +1400,23 @@ class GameLogicFixTests(TestCase):
         self.client.get(f"/games/easy/{game.pk}/")
         game.refresh_from_db()
         self.assertEqual(game.duration, datetime.timedelta(minutes=15))
+
+    def test_clock_starts_when_the_board_appears(self):
+        game = start_game(self.client, "easy")
+        set_start(game, minutes_ago=3)
+        logged_in_client("someone_else").get(f"/games/easy/{game.pk}/")  # others watching don't touch it
+        game.refresh_from_db()
+        self.assertGreaterEqual(timezone.now() - utc_start(game), datetime.timedelta(minutes=3))
+
+        self.client.get(f"/games/easy/{game.pk}/")  # the player opens the board: clock restarts
+        game.refresh_from_db()
+        self.assertLess(timezone.now() - utc_start(game), datetime.timedelta(seconds=5))
+
+        guess(self.client, game, wrong(game.number))
+        set_start(game, minutes_ago=3)
+        self.client.get(f"/games/easy/{game.pk}/")  # after a guess, reopening changes nothing
+        game.refresh_from_db()
+        self.assertGreaterEqual(timezone.now() - utc_start(game), datetime.timedelta(minutes=3))
 
     def test_expired_game_is_replaced_by_a_fresh_one(self):
         for mode in ["easy", "medium", "hard", "blind", "2d"]:
@@ -1785,7 +1808,7 @@ class LogRedactionTests(TestCase):
 
     def test_nothing_secret_is_sent_to_new_relic(self):
         sent = []
-        handler = NewRelicLogHandler(api_key="k", log_api_url="http://newrelic.invalid")
+        handler = NewRelicLogHandler(api_key="k", log_api_url="http://newrelic.invalid", background=False)
         handler.setFormatter(logging.Formatter("{asctime} {levelname} {message}", style="{"))
         logger = logging.getLogger("django")
         logger.addHandler(handler)
@@ -1798,7 +1821,7 @@ class LogRedactionTests(TestCase):
                 return mock.Mock(status_code=202)
             return mock.Mock(status_code=200, json=lambda: {})
 
-        with mock.patch("requests.post", side_effect=fake_post):
+        with mock.patch("requests.post", side_effect=fake_post), mock.patch("requests.Session.post", side_effect=fake_post):
             client = logged_in_client()
             client.post("/account/edit/", {"firstname": "P", "email": "new-address@example.com", "current_password": PASSWORD,
                                            "new_password": "Typed-New-1"}, headers={"x-vercel-oidc-token": "vercel-secret"})
@@ -1829,7 +1852,7 @@ BROWSER = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/159.0.0.
 def new_relic():
     """Yields a list that fills with the log lines sent to New Relic."""
     lines = []
-    handler = NewRelicLogHandler(api_key="k", log_api_url="http://newrelic.invalid")
+    handler = NewRelicLogHandler(api_key="k", log_api_url="http://newrelic.invalid", background=False)
     handler.setFormatter(logging.Formatter("{asctime} {levelname} {message}", style="{"))
 
     def fake_post(url, headers=None, data=None, timeout=None, **kwargs):
@@ -1841,10 +1864,35 @@ def new_relic():
 
     logging.getLogger("django").addHandler(handler)
     try:
-        with mock.patch("requests.post", side_effect=fake_post):
+        with mock.patch("requests.post", side_effect=fake_post), mock.patch("requests.Session.post", side_effect=fake_post):
             yield lines
     finally:
         logging.getLogger("django").removeHandler(handler)
+
+
+class BackgroundLogTests(TestCase):
+    def test_a_slow_new_relic_never_slows_a_page(self):
+        sent, gate = [], threading.Event()
+
+        def slow_post(url, data=None, timeout=None, **kwargs):
+            gate.wait(5)  # New Relic answers only once the test lets it
+            sent.append(json.loads(gzip.decompress(data)))
+            return mock.Mock(status_code=202)
+
+        handler = NewRelicLogHandler(api_key="k", log_api_url="http://newrelic.invalid")
+        handler.setFormatter(logging.Formatter("{asctime} {levelname} {message}", style="{"))
+        logging.getLogger("django").addHandler(handler)
+        self.addCleanup(logging.getLogger("django").removeHandler, handler)
+        with mock.patch("requests.Session.post", side_effect=slow_post):
+            started = time.monotonic()
+            for path in ("/", "/leaderboard/", "/about/"):
+                self.assertEqual(Client().get(path).status_code, 200)
+            self.assertLess(time.monotonic() - started, 2.5)  # each page waited at most .3s for New Relic, not 5s
+            gate.set()
+            handler.flush()
+        lines = [line for batch in sent for line in batch]
+        self.assertEqual(sorted(line["msg"].split("'")[1] for line in lines), ["GET /", "GET /about/", "GET /leaderboard/"])
+        self.assertLess(len(sent), 3)  # the lines that piled up went out together
 
 
 class StatsLogTests(TestCase):
