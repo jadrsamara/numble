@@ -1866,7 +1866,7 @@ class BackgroundLogTests(TestCase):
             started = time.monotonic()
             for path in ("/", "/leaderboard/", "/about/"):
                 self.assertEqual(Client().get(path).status_code, 200)
-            self.assertLess(time.monotonic() - started, 4)  # the pages didn't wait for New Relic
+            self.assertLess(time.monotonic() - started, 2.5)  # each page waited at most .3s for New Relic, not 5s
             gate.set()
             handler.flush()
         lines = [line for batch in sent for line in batch]

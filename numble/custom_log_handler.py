@@ -7,8 +7,8 @@ import json
 import gzip
 import queue
 import threading
+import time
 
-from io import BytesIO
 from urllib.parse import urlsplit
 
 from django.urls import Resolver404, resolve
@@ -185,14 +185,17 @@ class NewRelicLogHandler(logging.Handler):
             lines = [self.queue.get()]
             while len(lines) < 100 and not self.queue.empty():
                 lines.append(self.queue.get())
-            self.send(lines)
-            for _ in lines:
-                self.queue.task_done()
+            try:
+                self.send(lines)
+            finally:  # even if sending fails, never leave a flush waiting
+                for _ in lines:
+                    self.queue.task_done()
 
-    def flush(self):
-        """Wait until every line so far has been sent."""
-        if self.queue:
-            self.queue.join()
+    def flush(self, seconds=None):
+        """Wait until every line so far has been sent, or at most `seconds`."""
+        deadline = time.monotonic() + seconds if seconds else None
+        while self.queue and self.queue.unfinished_tasks and (deadline is None or time.monotonic() < deadline):
+            time.sleep(.005)
 
     def send(self, lines):
         headers = {'Content-Encoding': 'gzip', 'Content-Type': 'application/json', 'X-Insert-Key': self.api_key}
@@ -204,3 +207,9 @@ class NewRelicLogHandler(logging.Handler):
         except Exception as e:  # a log problem must never break the site or stop the sending thread
             print(e)
 
+
+def wait_for_new_relic(seconds):
+    """Give this request's log lines a moment to leave: Vercel may pause the server once the page is sent."""
+    for handler in logging.getLogger("django").handlers:
+        if isinstance(handler, NewRelicLogHandler):
+            handler.flush(seconds)

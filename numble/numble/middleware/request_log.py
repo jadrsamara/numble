@@ -11,7 +11,7 @@ import uuid
 
 from django.conf import settings
 
-from custom_log_handler import REDACTED, SENSITIVE_NAME_RE, redact_url, redact_fields, hash_identifier, is_bot, page_opened
+from custom_log_handler import wait_for_new_relic, REDACTED, SENSITIVE_NAME_RE, redact_url, redact_fields, hash_identifier, is_bot, page_opened
 
 request_logger = logging.getLogger("django")
 
@@ -91,6 +91,7 @@ class RequestLogMiddleware:
         # request_logger.info(msg=log_data["request"]+'&'+json.dumps(log_data))
         request_logger.info(msg=log_data["request"], extra={
             'request': request, 'parsed_request': parsed_request, 'log_data': log_data, 'request_log': True, 'stats': page_opened(request, response)})
+        wait_for_new_relic(.3)
 
         return response
 
