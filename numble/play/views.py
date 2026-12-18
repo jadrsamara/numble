@@ -846,6 +846,11 @@ def game_by_id_view(request, game_mode, game_id):
     time_out_if_expired(game, request)
     can_current_request_user_play = not game.game_completed and ((game.user == request.user) or ((game.user.username == 'Anonymous') and (request.user.is_anonymous)))
 
+    # The clock starts when the board appears, not when the game was made (same day only, so the date stays right)
+    if can_current_request_user_play and game.number_of_tries == 0 and timezone.now().date() == game.date:
+        game.start_time = timezone.now()
+        game.save(update_fields=["start_time"])
+
     tries = []
     last_try = None
     for i in range(1, GAME_TRIES_LIMIT[game_mode] + 1):

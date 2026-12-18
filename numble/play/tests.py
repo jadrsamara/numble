@@ -1329,6 +1329,10 @@ def set_start(game, minutes_ago, expires_in_minutes=15):
                                            expire_date=expire.date(), expire_time=expire.time())
 
 
+def utc_start(game):
+    return datetime.datetime.combine(game.date, game.start_time, tzinfo=datetime.timezone.utc)
+
+
 def digits_not_in(number, count=4):
     return "".join([d for d in "0123456789" if d not in number][:count])
 
@@ -1396,6 +1400,23 @@ class GameLogicFixTests(TestCase):
         self.client.get(f"/games/easy/{game.pk}/")
         game.refresh_from_db()
         self.assertEqual(game.duration, datetime.timedelta(minutes=15))
+
+    def test_clock_starts_when_the_board_appears(self):
+        game = start_game(self.client, "easy")
+        set_start(game, minutes_ago=3)
+        logged_in_client("someone_else").get(f"/games/easy/{game.pk}/")  # others watching don't touch it
+        game.refresh_from_db()
+        self.assertGreaterEqual(timezone.now() - utc_start(game), datetime.timedelta(minutes=3))
+
+        self.client.get(f"/games/easy/{game.pk}/")  # the player opens the board: clock restarts
+        game.refresh_from_db()
+        self.assertLess(timezone.now() - utc_start(game), datetime.timedelta(seconds=5))
+
+        guess(self.client, game, wrong(game.number))
+        set_start(game, minutes_ago=3)
+        self.client.get(f"/games/easy/{game.pk}/")  # after a guess, reopening changes nothing
+        game.refresh_from_db()
+        self.assertGreaterEqual(timezone.now() - utc_start(game), datetime.timedelta(minutes=3))
 
     def test_expired_game_is_replaced_by_a_fresh_one(self):
         for mode in ["easy", "medium", "hard", "blind", "2d"]:
