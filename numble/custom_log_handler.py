@@ -5,6 +5,8 @@ import hashlib
 import requests
 import json
 import gzip
+import queue
+import threading
 
 from io import BytesIO
 from urllib.parse import urlsplit
@@ -110,10 +112,17 @@ def log_event(request, message, event, **details):
 
 
 class NewRelicLogHandler(logging.Handler):
-    def __init__(self, api_key, log_api_url):
+    """Sends log lines to New Relic from a background thread, so no player waits for it.
+    Lines that pile up while one send is on its way go out together, over a connection kept open."""
+
+    def __init__(self, api_key, log_api_url, background=True):
         super().__init__()
         self.api_key = api_key
         self.log_api_url = log_api_url
+        self.session = requests.Session()
+        self.queue = queue.Queue() if background else None
+        if background:
+            threading.Thread(target=self.send_forever, daemon=True).start()
 
     def emit(self, record):
 
@@ -144,7 +153,7 @@ class NewRelicLogHandler(logging.Handler):
             }
             logger_request = f"'{request.method} {full_path}'"
 
-        log_data = [{
+        line = {
             "application": os.environ["NEW_RELIC_APP_NAME"],
             "site": os.environ.get("VERCEL_ENV", "other"),  # the website is "production"; Vercel previews are "preview"
             "debug_mode": os.environ.get("DEBUG", "").strip().lower() in ("1", "true", "yes", "on"),
@@ -165,26 +174,33 @@ class NewRelicLogHandler(logging.Handler):
             "request": parsed_request,
             **(visit_info(request) if is_wsgi_request else {}),
             **getattr(record, 'stats', {}),
-        }]
-
-        log_data_json = json.dumps(log_data)
-
-        buffer = BytesIO()
-        with gzip.GzipFile(fileobj=buffer, mode='w') as f:
-            f.write(log_data_json.encode('utf-8'))
-        compressed_data = buffer.getvalue()
-
-        headers = {
-            'Content-Encoding': 'gzip',
-            'Content-Type': 'application/json',
-            'X-Insert-Key': self.api_key
         }
+        if self.queue:
+            self.queue.put(line)
+        else:
+            self.send([line])
 
+    def send_forever(self):
+        while True:
+            lines = [self.queue.get()]
+            while len(lines) < 100 and not self.queue.empty():
+                lines.append(self.queue.get())
+            self.send(lines)
+            for _ in lines:
+                self.queue.task_done()
+
+    def flush(self):
+        """Wait until every line so far has been sent."""
+        if self.queue:
+            self.queue.join()
+
+    def send(self, lines):
+        headers = {'Content-Encoding': 'gzip', 'Content-Type': 'application/json', 'X-Insert-Key': self.api_key}
         try:
-            response = requests.post(self.log_api_url, headers=headers, data=compressed_data, timeout=2)
+            response = self.session.post(self.log_api_url, headers=headers, data=gzip.compress(json.dumps(lines).encode()), timeout=5)
             if response.status_code != 202:
                 print(f'Failed to send logs: {response.status_code}')
                 print(response.text)
-        except requests.exceptions.RequestException as e:
+        except Exception as e:  # a log problem must never break the site or stop the sending thread
             print(e)
 
