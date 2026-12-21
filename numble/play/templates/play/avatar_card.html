@@ -1,0 +1,10 @@
+{% load static %}
+{# avatar-card.js puts these in the side column next to the seasonal cards #}
+<div class="th-tab av-tab" hidden></div>
+<div class="th-mini av-mini" hidden data-url="{% url 'play:avatar_view' %}" data-csrf="{{ csrf_token }}">
+    <header><span>Pick your avatar</span><button type="button" data-close title="Hide" aria-label="Hide">×</button></header>
+    <div class="av-swipe">{% for picture in starters %}<div>{{ picture }}</div>{% endfor %}</div>
+    <div class="av-row"><button type="button" data-row="-1" aria-label="Previous row">‹</button><div class="av-faces"></div><button type="button" data-row="1" aria-label="Next row">›</button></div>
+    <div class="av-go"><button class="th-join" type="button" data-use>Use this</button><button class="av-own" type="button" data-edit>✏️ Customize</button></div>
+</div>
+<script defer src="{% static 'play/js/avatar-card.js' %}?v=2"></script>

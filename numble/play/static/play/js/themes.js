@@ -236,7 +236,7 @@ function sideCard(ts) {
   document.body.insertAdjacentHTML("beforeend", `<aside class="th-side th-x">${tab}${minis}</aside>`);
   const side = document.querySelector(".th-side");
   side.querySelector(".th-tab").onclick = () => side.classList.toggle("open");
-  side.querySelectorAll(".th-mini button").forEach(b => b.onclick = e => { e.stopPropagation(); setCookie("no_event_cards", "1"); side.remove(); });
+  side.querySelectorAll(".th-mini button").forEach(b => b.onclick = e => { e.stopPropagation(); setCookie("no_event_cards", "1"); side.remove(); cardsMoved(); });
   if (ts.length > 1) side.querySelectorAll(".th-mini header").forEach(h => {   // tap a card to wear that look
     h.title = "Use this look"; h.onclick = () => { setCookie("theme_look", h.parentElement.dataset.key); setCookie("theme_blend", ""); apply(); };
   });
@@ -264,7 +264,9 @@ function apply() {
   for (const [k, val] of Object.entries(v)) html.style.setProperty(k, val);
   if (blend) { decorate(A, gamePage, "a"); decorate(B, gamePage, "b"); } else decorate(A, gamePage);
   sideCard(ts);
+  cardsMoved();
 }
+function cardsMoved() { document.dispatchEvent(new Event("nb-cards")); }   // the avatar card shares the column
 
 apply();
 window.nbThemes = apply;   // settings switches (dark mode, blend) re-apply

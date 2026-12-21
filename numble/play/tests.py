@@ -801,6 +801,40 @@ class AchievementTests(TestCase):
         self.assertTrue(Achievement.objects.filter(code="wins").exists())
 
 
+class AvatarCardTests(TestCase):
+    def setUp(self):
+        self.client = logged_in_client()
+
+    def test_only_players_without_an_avatar_see_it_on_the_main_page(self):
+        self.assertContains(self.client.get("/"), "Pick your avatar")
+        self.assertNotContains(self.client.get("/play/"), "Pick your avatar")
+        self.assertNotContains(Client().get("/"), "Pick your avatar")
+        self.client.post("/account/avatar/", {"starter": "3"})
+        self.assertNotContains(self.client.get("/"), "Pick your avatar")
+
+    def test_closing_it_hides_it(self):
+        self.client.cookies["no_avatar_card"] = "1"
+        self.assertNotContains(self.client.get("/"), "Pick your avatar")
+
+    def test_every_ready_made_avatar_is_free_and_can_be_saved(self):
+        for i, parts in enumerate(avatars.STARTERS):
+            full = {**avatars.DEFAULT, **parts}
+            self.assertEqual(avatars.clean(full, set()), full)
+            self.assertEqual(self.client.post("/account/avatar/", {"starter": str(i)}).status_code, 204)
+            self.assertEqual(Avatar.objects.get().parts, full)
+
+    def test_a_wrong_number_saves_nothing(self):
+        for bad in ["12", "-1", "x", "1.5"]:
+            self.assertEqual(self.client.post("/account/avatar/", {"starter": bad}).status_code, 400)
+        self.assertFalse(Avatar.objects.exists())
+
+    def test_customize_opens_the_editor_with_that_avatar(self):
+        page = self.client.get("/account/avatar/?starter=1&tab=hat")
+        self.assertContains(page, '<input type="hidden" name="hair" value="puffs">')
+        self.assertEqual(self.client.get("/account/avatar/?starter=99").status_code, 200)
+        self.assertFalse(Avatar.objects.exists())
+
+
 class AvatarTests(TestCase):
     def setUp(self):
         self.client = logged_in_client()

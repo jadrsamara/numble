@@ -83,6 +83,9 @@ def index(request):
     return render(
         request,
         base_template,
+        # players without an avatar get a card to pick one, until they close it
+        {"starters": [avatars.svg(avatars.starter(str(i)), 80) for i in range(len(avatars.STARTERS))]
+         if request.user.is_authenticated and "no_avatar_card" not in request.COOKIES and not hasattr(request.user, "avatar") else None},
     )
 
 
@@ -327,14 +330,18 @@ def avatar_view(request):
     """Build or change your avatar; premium parts need the badge shown next to them."""
     earned, _ = achievements.evaluate(request.user)
     if request.method == "POST":
-        parts = avatars.clean(request.POST, earned)
+        ready_made = request.POST.get("starter")  # picked on the main page's card
+        parts = avatars.starter(ready_made) if ready_made else avatars.clean(request.POST, earned)
         if parts is None:
             return HttpResponseBadRequest()
         Avatar.objects.update_or_create(user=request.user, defaults={"parts": parts})
-        log_event(request, 'Avatar saved', 'avatar_saved')
+        log_event(request, 'Avatar saved', 'avatar_saved', starter=ready_made)
+        if ready_made:
+            return HttpResponse(status=204)
         return HttpResponseRedirect(reverse("play:user_profile", kwargs={"username": request.user.username}))
 
-    current = getattr(getattr(request.user, "avatar", None), "parts", avatars.DEFAULT)
+    current = (avatars.starter(request.GET.get("starter"))
+               or getattr(getattr(request.user, "avatar", None), "parts", avatars.DEFAULT))
     return render(request, "play/avatar.html", {
         "editor": avatars.choices(earned, current, request.GET.get("tab")),
         "preview": avatars.svg(current, 140),
