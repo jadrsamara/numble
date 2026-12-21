@@ -295,11 +295,13 @@ html[data-theme] .av-top { background: var(--th-panel); border-radius: .8rem; }
 /* ---------------- pick your avatar: one more card in the same side column (avatar-card.js) ---------------- */
 .av-mini, .av-tab { --c-hdr: var(--th-hdr, #2b78b8); --c-text: var(--th-hdr-text, #fff); --c-accent: var(--th-accent, #fff); --c-accent-text: var(--th-accent-text, #1d4f7a); --c-pat: var(--th-pat, none); }
 .av-mini[hidden], .av-tab[hidden] { display: none; }
-.av-swipe { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: .45rem 0; padding: .3rem 0; border-radius: .6rem; background: rgba(255,255,255,.9); }
+.av-swipe { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: .45rem 0 .3rem; padding: .3rem 0; border-radius: .6rem; background: rgba(255,255,255,.9); }
 .av-swipe::-webkit-scrollbar { display: none; }
 .av-swipe > * { flex: 0 0 100%; display: grid; place-items: center; scroll-snap-align: center; scroll-snap-stop: always; }
-.av-row { display: grid; grid-template-columns: 20px repeat(4, 1fr) 20px; gap: 7px; align-items: center; margin-bottom: .5rem; }
-.av-row button { height: 100%; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.4rem; line-height: 0; transition: transform .15s; }
+.av-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 16px; margin-bottom: .4rem; }
+.av-faces { display: grid; overflow: hidden; }
+.av-faces > div { grid-area: 1 / 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; padding: 4px; }   /* two rows share the spot while they slide */
+.av-row button { padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.4rem; line-height: 0; transition: transform .15s; }
 .av-row button.on { outline: 2px solid var(--c-text); outline-offset: 2px; }
 .av-row button:active { transform: scale(.85); }
 @media (hover: hover) { .av-row button:hover { transform: scale(1.12); } }
@@ -316,12 +318,9 @@ html[data-theme] .av-top { background: var(--th-panel); border-radius: .8rem; }
 .av-tab.hello svg { animation: av-wave .8s 1s; }
 .av-mini.bye, .av-tab.bye { transform: translateX(120%); opacity: 0; transition: transform .3s ease-in, opacity .3s; }
 .av-pop { animation: av-pop .35s cubic-bezier(.3, 1.6, .5, 1); }
-.av-row.next [data-i], .av-row.prev [data-i] { animation: av-flip .28s calc(var(--k) * 40ms) ease-out backwards; --from: 24px; }
-.av-row.prev [data-i] { --from: -24px; }
 @keyframes av-in { from { transform: translateX(120%); } }
 @keyframes av-wave { 25% { transform: rotate(-16deg) scale(1.15); } 60% { transform: rotate(14deg) scale(1.15); } }
 @keyframes av-pop { from { transform: scale(.7); } }
-@keyframes av-flip { from { transform: translateX(var(--from)); opacity: 0; } }
 @keyframes av-open { from { transform: scale(.6); opacity: 0; } }
 @keyframes av-confetti { from { transform: none; opacity: 1; } 70% { opacity: 1; } to { transform: translate(var(--x), var(--y)) rotate(300deg); opacity: 0; } }
 @media (max-width: 1750px) {
