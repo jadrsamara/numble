@@ -19,6 +19,27 @@ DEFAULT = {slot: next(iter(options)) for slot, options in PARTS.items()}
 FREE_LOOKS = 3
 LOOK_BADGES = [("regular", "bronze"), ("dailies", "silver"), ("wins", "silver")]
 
+# ready-made avatars for the card on the main page: free parts only, the rest stays default
+STARTERS = [
+    {"background": "sky", "skin": "tone3", "hair": "quiff", "hair_color": "brown", "eyes": "happy", "mouth": "grin", "top": "hoodie", "top_color": "orange", "glasses": "round"},
+    {"background": "lilac", "skin": "tone9", "hair": "puffs", "hair_color": "black", "eyes": "lashes", "mouth": "big_smile", "top": "overalls", "top_color": "yellow", "earrings": "hoops"},
+    {"background": "mint", "skin": "tone6", "hair": "long", "hair_color": "dark_brown", "eyes": "big", "eye_color": "green", "mouth": "smile", "top": "denim", "top_color": "white", "hat": "flower", "face": "blush"},
+    {"background": "coral", "skin": "tone10", "hair": "locs", "hair_color": "black", "eyes": "round", "mouth": "laugh", "top": "star_tee", "top_color": "navy", "face": "goatee"},
+    {"background": "lemon", "skin": "tone2", "hair": "space_buns", "hair_color": "pink", "eyes": "wink", "mouth": "grin", "top": "sweater", "top_color": "purple", "face": "freckles"},
+    {"background": "teal", "skin": "tone5", "hair": "short", "hair_color": "black", "eyes": "cool", "mouth": "smirk", "top": "jacket", "top_color": "red", "face": "full_beard", "pet": "cat"},
+    {"background": "peach", "skin": "tone7", "hair": "curly", "hair_color": "auburn", "eyes": "happy", "mouth": "smile", "top": "striped", "top_color": "teal", "glasses": "thick"},
+    {"background": "royal", "skin": "tone1", "hair": "side_part", "hair_color": "blonde", "eyes": "round", "eye_color": "blue", "mouth": "smile", "top": "suit", "top_color": "gray", "neck": "bowtie", "pet": "penguin"},
+    {"background": "rose", "skin": "tone4", "hair": "bob", "hair_color": "black", "eyes": "lashes", "mouth": "lipstick", "top": "turtleneck", "top_color": "black", "hat": "beret", "earrings": "pearls"},
+    {"background": "seafoam", "skin": "tone11", "hair": "buzz", "hair_color": "black", "eyes": "happy", "mouth": "big_smile", "top": "hawaiian", "top_color": "orange", "hat": "bucket"},
+    {"background": "sand", "skin": "tone3", "hair": "spiky", "hair_color": "blue", "eyes": "side", "mouth": "tongue", "top": "tshirt", "top_color": "green", "hat": "cat_ears", "pet": "frog"},
+    {"background": "forest", "skin": "tone8", "hair": "ponytail", "hair_color": "dark_brown", "eyes": "big", "mouth": "grin", "top": "polo", "top_color": "sky", "hat": "cap", "earrings": "studs"},
+]
+
+
+def starter(number):
+    """A ready-made avatar's parts, or None if there's no such one."""
+    return {**DEFAULT, **STARTERS[int(number)]} if number in map(str, range(len(STARTERS))) else None
+
 
 def clean(data, earned=None):
     """The chosen parts, or None if one isn't a real option (or, given `earned`, isn't unlocked)."""
