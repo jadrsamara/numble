@@ -1,0 +1,19 @@
+{% load custom_template_tags %}
+<section class="os-box os-person">
+    <div class="os-name">
+        {% if p.user %}{% avatar p.user 34 "👤" %}<a href="{% url 'play:user_profile' p.name %}" hx-boost="false">{{ p.name }}</a>{% else %}<b class="os-guest">👤</b><span>{{ p.name }}</span>{% endif %}
+        {% if p.is_you %}<small>you</small>{% endif %}
+        {% if p.online %}<b class="os-live" data-tip="Online now"></b>{% endif %}
+        {% if p.real %}<em><b class="os-dot {{ p.status }}"></b>{{ p.status_name }}</em>{% endif %}
+    </div>
+    <p>{% if p.user %}Joined{% else %}First played{% endif %} {{ p.joined_ago }}{% if p.origin.country %} · <span data-country="{{ p.origin.country }}">{{ p.origin.country }}</span>{% endif %}{% if p.origin.device %} · {{ p.origin.device }}{% endif %}{% if p.real %} · source {{ p.origin.source|default:"not known" }}{% endif %}</p>
+    {% if p.real %}
+    <p class="os-facts"><span{% if p.played %} class="yes"{% endif %}>{% if p.played %}✓ Played{% else %}✗ No finished game{% endif %}</span><span{% if p.came_back %} class="yes"{% endif %}>{% if p.came_back %}✓ Came back{% else %}✗ Not back yet{% endif %}</span></p>
+    <div class="os-strip">{% for d in p.strip %}<i class="{{ d.kind }}" data-tip="{{ d.tip }}"></i>{% endfor %}</div>
+    {% if p.actions %}
+    <details id="d-{{ p.who }}"><summary>Last action {{ p.last_action_ago }}</summary>
+        <table>{% for name, count, last in p.action_rows %}<tr><td>{{ name }}</td><td>{{ count }}</td><td>{{ last }}</td></tr>{% endfor %}</table>
+    </details>
+    {% endif %}
+    {% endif %}
+</section>

@@ -58,7 +58,11 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "numble.middleware.request_log.RequestLogMiddleware",
+    "numble.middleware.stats.stats",
 ]
+
+# accounts (by id, which never changes) that can open /stats/
+OWNER_IDS = [1]
 
 # Log in once and stay logged in: 400 days is the longest browsers keep a cookie, and it is renewed monthly.
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 400

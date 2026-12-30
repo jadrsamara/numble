@@ -1,0 +1,9 @@
+{% extends "play/base.html" %}
+{% block content %}
+<title>Stats</title>
+<meta name="robots" content="noindex">
+{% include "owner/style.html" %}
+<div class="container os" hx-history="false">{% include "owner/body.html" %}</div>
+<div id="os-tip" hidden></div>
+{% include "owner/script.html" %}
+{% endblock %}

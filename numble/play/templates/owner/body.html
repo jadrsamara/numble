@@ -1,0 +1,68 @@
+<div id="stats" hx-get="{{ here }}" hx-trigger="every 10s [!document.hidden]" hx-target="#stats" hx-swap="outerHTML" hx-sync="#stats:replace" hx-boost="true">
+    <nav class="os-tabs">{% for t in tabs %}<a href="{{ t.url }}"{% if t.on %} class="on" aria-current="page"{% endif %}>{{ t.name }}</a>{% endfor %}</nav>
+    {% if filters %}<div class="os-filters">{% for group in filters %}<div>{% for f in group %}<a href="{{ f.url }}"{% if f.on %} class="on" aria-current="true"{% endif %}>{{ f.name }}</a>{% endfor %}</div>{% endfor %}</div>{% endif %}
+
+    {% if tiles %}
+    <div class="os-tiles">
+        {% for t in tiles %}
+        <section class="os-box">
+            <h3>{% if t.live %}<b class="os-live"></b>{% endif %}{{ t.name }}{% include "owner/info.html" with tip=t.tip %}</h3>
+            <strong class="os-n">{{ t.n }}</strong>
+            <small>{{ t.sub }}</small>
+            {% if t.bars %}{% include "owner/bars.html" with bars=t.bars %}{% endif %}
+        </section>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if tab == "overview" %}
+    <div class="os-grid">
+        <section class="os-box">
+            <h3>How are players doing?{% include "owner/info.html" with tip="Members, and guests who played. Active: last 7 days. Just joined: new this week, not active yet. Quiet: active 7 to 29 days ago. Stopped: longer ago, or never." %}</h3>
+            {% for s in statuses %}<a class="os-row" href="?tab=users&amp;status={{ s.key }}"><i style="width: {{ s.width|floatformat:'1u' }}%"></i><span><b class="os-dot {{ s.key }}"></b>{{ s.name }}</span><em>{{ s.n }}</em></a>{% endfor %}
+        </section>
+        <section class="os-box">
+            <h3>How far do members get?{% include "owner/info.html" with tip="All members, without potential bots. Older accounts that never played count as potential bots, so the first step only loses people seen since this page went live." %}</h3>
+            {% for s in steps %}<div class="os-row"><i style="width: {{ s.width|floatformat:'1u' }}%"></i><span>{{ s.name }}</span><em>{{ s.n }} · {{ s.percent }}%</em></div>{% endfor %}
+        </section>
+        <section class="os-box">
+            <h3>Where do people stop before a first game?{% include "owner/info.html" with tip="The last page opened by people who have not made a guess, with or without an account. Reported by the page itself, so bots are left out." %}</h3>
+            {% include "owner/list.html" with rows=stops %}
+        </section>
+    </div>
+    {% endif %}
+
+    {% if tab == "traffic" %}
+    <section class="os-box os-wide">
+        <h3>Visits{% include "owner/info.html" with tip="Each browser counts once a day without an account, and once a day logged in. Bots are left out." %}</h3>
+        <strong class="os-n">{{ visits }}</strong>
+        {% include "owner/bars.html" with big=True %}
+    </section>
+    <section class="os-box os-wide">
+            <h3>Where are they?{% include "owner/info.html" with tip="Visits by country, bots left out. The country comes from the visitor's connection, as reported by Vercel. Tap a country to see its number." %}</h3>
+            <div id="os-map" data-visits="{% for c in countries %}{% if c.name|length == 2 %}{{ c.name }}:{{ c.n }} {% endif %}{% endfor %}"></div>
+            <p id="os-map-text">&nbsp;</p>
+    </section>
+    <div class="os-grid four">
+        <section class="os-box"><h3>Countries</h3>{% include "owner/list.html" with rows=countries country=True id="countries" %}</section>
+        <section class="os-box"><h3>Which site sent them?{% include "owner/info.html" with tip="The site they came from on their first page of the day. Direct: typed, bookmarked, or an app that doesn't say." %}</h3>{% include "owner/list.html" with rows=sources id="sources" %}</section>
+        <section class="os-box"><h3>First page{% include "owner/info.html" with tip="The first page they opened that day." %}</h3>{% include "owner/list.html" with rows=pages id="pages" %}</section>
+        <section class="os-box"><h3>Device{% include "owner/info.html" with tip="From what the browser says it is. Tablets may count as computers." %}</h3>{% include "owner/list.html" with rows=devices id="devices" %}</section>
+    </div>
+    {% endif %}
+
+    {% if tab == "bots" %}
+    <div class="os-grid">
+        <section class="os-box"><h3>Potential bot visits per day{% include "owner/info.html" with tip="Pages opened by something that never passed the browser check." %}</h3>{% include "owner/bars.html" with big=True %}</section>
+        <section class="os-box"><h3>From which country?{% include "owner/info.html" with tip="Potential bot visits only. The country comes from Vercel." %}</h3>{% include "owner/list.html" with rows=countries country=True id="bot-countries" %}</section>
+        <section class="os-box"><h3>Which pages?{% include "owner/info.html" with tip="The pages potential bots opened." %}</h3>{% include "owner/list.html" with rows=pages id="bot-pages" %}</section>
+    </div>
+    <h2 class="os-head">{{ total }} account{{ total|pluralize }} that never did anything{% include "owner/info.html" with tip="Never made a guess, changed nothing, and were never seen in a real browser. If one comes back or plays, it moves to Users by itself." %}</h2>
+    {% endif %}
+
+    {% if tab == "users" or tab == "bots" %}
+    {% if tab == "users" %}<p class="os-head">{{ total }} {% if total == 1 %}person{% else %}people{% endif %}</p>{% endif %}
+    <div class="os-people">{% for p in people %}{% include "owner/person.html" %}{% endfor %}</div>
+    {% if more %}<a class="os-more" href="{{ more }}" hx-swap="outerHTML show:none">Load more</a>{% endif %}
+    {% endif %}
+</div>

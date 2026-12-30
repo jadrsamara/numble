@@ -1,0 +1,2 @@
+{% for r in rows|slice:":8" %}{% include "owner/row.html" %}{% empty %}<p class="os-none">Nothing yet</p>{% endfor %}
+{% if rows|length > 8 %}<details id="more-{{ id }}"><summary>{{ rows|length|add:"-8" }} more</summary>{% for r in rows|slice:"8:" %}{% include "owner/row.html" %}{% endfor %}</details>{% endif %}

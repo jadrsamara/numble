@@ -155,6 +155,21 @@
     </footer>
     {{ event_rows|json_script:"nb-events" }}
     <script src="{% static 'play/js/themes.js' %}?v=14"></script>
+    <script>
+        // tell the site this page is open: now, then every 2 minutes while it is on screen (see tracking.py)
+        (() => {
+            let last = 0;
+            const seen = () => {
+                if (document.hidden || navigator.webdriver || Date.now() - last < 115000) return;
+                fetch("{% url 'play:seen_view' %}", {method: "POST", keepalive: true, body: new URLSearchParams(
+                    {path: location.pathname, referrer: document.referrer, opened: last ? "" : 1})}).catch(() => {});
+                last = Date.now();
+            };
+            seen();
+            setInterval(seen, 120000);
+            document.addEventListener("visibilitychange", seen);
+        })();
+    </script>
 </body>
 
 <script>

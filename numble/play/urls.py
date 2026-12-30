@@ -1,7 +1,7 @@
 from django.urls import path, re_path
 from django.contrib.auth import views as auth_views
 
-from . import views
+from . import tracking, views
 
 app_name = "play"
 
@@ -12,6 +12,7 @@ urlpatterns = [
     path("", views.index, name="index"),
     path("about/", views.about_view, name="about_view"),
     path("health/", views.health_view, name="health_view"),
+    path("seen/", tracking.seen_view, name="seen_view"),
 
     # path("test_view/", views.test_view, name="test_view"),
 
