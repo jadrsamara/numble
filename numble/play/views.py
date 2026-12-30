@@ -22,9 +22,9 @@ import newrelic.agent
 from secrets import token_urlsafe
 
 
-from custom_log_handler import log_event
 from .models import (Achievement, Avatar, Challenge, Follow, Game, Leaderboard, PastDaily, Reaction, Streak, ResetPassword, new_reactions,
                      counted_games, current_streak, dailies_won, friend_ids)
+from .tracking import log_event
 from . import achievements, avatars
 
 

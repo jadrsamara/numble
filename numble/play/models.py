@@ -245,6 +245,55 @@ def dailies_won(user):
     return Game.objects.filter(user=user, game_mode='daily', game_won=True).count()
 
 
+# --- The owner's stats page: written by tracking.py, read by owner_stats.py ---
+# `who` is "u<user id>" for a member, "g<browser id>" for someone without an account
+
+class ActivityDay(models.Model):
+    """`who` had the site open on `day` (UTC)."""
+    who = models.CharField(max_length=40)
+    day = models.DateField()
+    first_seen = models.DateTimeField()
+    last_seen = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["day", "who"], name="one_activity_per_day")]
+
+
+class UserAction(models.Model):
+    """How many times `who` did `action` on `day`. Members' games are not here: they are in Game."""
+    who = models.CharField(max_length=40)
+    day = models.DateField()
+    action = models.CharField(max_length=30)
+    count = models.IntegerField(default=1)
+    last_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["who", "day", "action"], name="one_action_per_day")]
+
+
+class SignupSource(models.Model):
+    """Where `who` first came from. Blank = not known (they came before this was saved)."""
+    who = models.CharField(max_length=40, unique=True)
+    source = models.CharField(max_length=80, blank=True)
+    page = models.CharField(max_length=40, blank=True)
+    country = models.CharField(max_length=2, blank=True)
+    device = models.CharField(max_length=10, blank=True)
+    last_screen = models.CharField(max_length=40, blank=True)  # the last page before their first game
+
+
+class TrafficCount(models.Model):
+    """Visits per day, as four separate totals (`kind`: country, source, page, device), linked to nobody.
+    Audience "visitor" and "user" passed the browser check; "all" counts everyone, bots too."""
+    day = models.DateField()
+    audience = models.CharField(max_length=10)
+    kind = models.CharField(max_length=10)
+    value = models.CharField(max_length=80)
+    visits = models.IntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["day", "audience", "kind", "value"], name="one_traffic_total")]
+
+
 class ResetPasswordManager(models.Manager):
 
     @newrelic.agent.function_trace()

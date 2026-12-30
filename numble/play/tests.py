@@ -17,13 +17,15 @@ from unittest import mock
 from django.contrib.auth.models import User
 from django.contrib.sessions.models import Session
 from django.db import connection
-from django.test import Client, TestCase
+from django.http import Http404
+from django.test import Client, RequestFactory, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from custom_log_handler import NewRelicLogHandler, redact_url
-from . import achievements, avatars, badge_art, events
-from .models import Achievement, Avatar, Challenge, Follow, Game, Leaderboard, Reaction, ResetPassword, Streak, friend_ids
+from . import achievements, avatars, badge_art, events, owner_stats, tracking
+from .models import (Achievement, ActivityDay, Avatar, Challenge, Follow, Game, Leaderboard, Reaction, ResetPassword, SignupSource, Streak,
+                     TrafficCount, UserAction, friend_ids)
 
 PASSWORD = "S3cret-Pa55word!"
 MODES = ["easy", "medium", "hard", "daily", "blind", "2d"]
@@ -2005,6 +2007,198 @@ class StatsLogTests(TestCase):
             client.post("/user/player1/follow/")  # unfollow
             self.assertEqual(client.get("/challenge/1/shared/").status_code, 204)
         self.assertEqual([e["event"] for e in self.events(lines)], ["followed", "challenge_shared"])
+
+
+# ---------- the owner's stats page ----------
+
+def browser(**headers):
+    return Client(headers={"user-agent": BROWSER, "x-vercel-ip-country": "LB", "host": "localhost", **headers})
+
+
+def report(client, path="/", referrer="", opened="1", origin="http://localhost"):
+    """What an open page sends by itself."""
+    return client.post("/seen/", {"path": path, "referrer": referrer, "opened": opened}, headers={"origin": origin} if origin else {})
+
+
+def visit(client, path="/", **kwargs):
+    client.get(path)
+    return report(client, path, **kwargs)
+
+
+class OwnerPageTests(TestCase):
+    def setUp(self):
+        self.owner = logged_in_client("boss")
+        patcher = self.settings(OWNER_IDS=[User.objects.get(username="boss").pk])
+        patcher.enable()
+        self.addCleanup(patcher.disable)
+
+    def test_owner_sees_every_tab_and_filter(self):
+        visit(browser(), referrer="https://www.google.com/search")
+        for query in ("", "?tab=overview", "?tab=users", "?tab=users&who=guests&status=active&sort=newest&show=20", "?tab=traffic&audience=user&days=90",
+                      "?tab=bots&days=7", "?tab=nonsense&days=x&show=-1", "?tab=users&show=\u0663"):
+            response = self.owner.get("/stats/" + query)
+            self.assertEqual(response.status_code, 200, query)
+            self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(len(json.loads(self.owner.get("/stats/map/").content)["paths"]), 174)
+        self.assertNotContains(self.owner.get("/stats/", headers={"hx-request": "true"}), "<html")
+
+    def test_everyone_else_gets_the_404_of_an_unknown_address(self):
+        for name, client in (("guest", browser()), ("other player", logged_in_client("someone"))):
+            for path in ("/stats/", "/stats", "/STATS/", "/stats/map/", "/stats/?tab=users"):
+                unknown, refused = client.get("/no-such/"), client.get(path)
+                self.assertEqual((refused.status_code, refused.content), (404, unknown.content), (name, path))
+                self.assertEqual(refused.headers, unknown.headers, (name, path))
+        for page in ("/", "/robots.txt", "/play/"):
+            self.assertNotIn(b'"/stats', browser().get(page).content)
+
+    def test_any_doubt_means_no(self):
+        User.objects.filter(username="boss").update(is_active=False)
+        self.assertEqual(self.owner.get("/stats/").status_code, 404)
+        User.objects.filter(username="boss").update(is_active=True)
+        self.assertEqual(self.owner.get("/stats/").status_code, 200)
+        with self.settings(OWNER_IDS=None):
+            self.assertEqual(self.owner.get("/stats/").status_code, 404)
+
+    def test_the_page_checks_again_by_itself(self):
+        for view in (owner_stats.stats_page, owner_stats.stats_map):
+            request = RequestFactory().get("/stats/")
+            request.user = User.objects.create_user(view.__name__)
+            with self.assertRaises(Http404):
+                view(request)
+
+    def overview(self):
+        context = self.owner.get("/stats/").context
+        return {t["name"]: t["n"] for t in context["tiles"]}, {s["key"]: s["n"] for s in context["statuses"]}
+
+    def test_active_means_played_or_changed_something(self):
+        client = browser()
+        signup(client, "player1")
+        visit(client)
+        tiles, statuses = self.overview()
+        self.assertEqual((tiles["Online now"], tiles["Active"], statuses["joined"]), (1, 0, 1))  # opening the site isn't enough
+        game = start_game(client, "easy")
+        client.post(f"/games/easy/{game.pk}/forfeit/")
+        self.assertEqual(self.overview()[0]["Active"], 0)  # nor is giving up without a guess
+        client.post("/account/avatar/", {"starter": "1"})
+        tiles, statuses = self.overview()
+        self.assertEqual((tiles["Active"], statuses["active"]), (1, 1))
+
+    def test_accounts_that_never_did_anything_are_potential_bots(self):
+        User.objects.create_user("ghost")
+        old = User.objects.create_user("old", date_joined=timezone.now() - datetime.timedelta(days=50))
+        past_game(old, day=40)
+        self.assertEqual(self.overview()[0]["Members"], 1)  # "boss" has not been seen in a browser either
+        self.assertEqual([p.name for p in self.owner.get("/stats/?tab=bots").context["people"]], ["ghost", "boss"])
+        people = self.owner.get("/stats/?tab=users").context["people"]
+        self.assertEqual([(p.name, p.status) for p in people], [("old", "stopped")])
+
+    def test_guests_are_told_apart_and_become_members(self):
+        one, two = browser(), browser()
+        for client in (one, two):
+            visit(client, referrer="https://www.google.com/")
+            win(client, start_game(client, "easy"))
+        guests = self.owner.get("/stats/?tab=users&who=guests").context["people"]
+        self.assertEqual([(p.played, p.origin.source, p.origin.country, dict(p.actions)) for p in guests],
+                         [(True, "google.com", "LB", {"game_started": 1, "game_finished": 1})] * 2)
+        signup(one, "newbie")
+        people = {p.name: p for p in self.owner.get("/stats/?tab=users").context["people"]}
+        self.assertEqual(len(people), 2)
+        self.assertEqual((people["newbie"].origin.source, people["newbie"].played), ("google.com", True))
+        two.post("/login/done/", {"username": "newbie", "password": PASSWORD})  # that guest was them too
+        self.assertEqual([p.name for p in self.owner.get("/stats/?tab=users").context["people"]], ["newbie"])
+
+    def test_steps_and_coming_back(self):
+        client = browser()
+        signup(client, "player1")
+        visit(client, "/leaderboard/")
+        context = self.owner.get("/stats/").context
+        self.assertEqual(([s["n"] for s in context["steps"]], context["stops"][0]["name"]), ([1, 0, 0], "leaderboard"))
+        win(client, start_game(client, "easy"))
+        User.objects.filter(username="player1").update(date_joined=timezone.now() - datetime.timedelta(days=3))
+        context = self.owner.get("/stats/").context
+        self.assertEqual(([s["n"] for s in context["steps"]], context["stops"]), ([1, 1, 1], []))
+
+
+class TrackingTests(TestCase):
+    def setUp(self):
+        tracking.hits.clear()
+
+    def visits(self, audience, kind="country"):
+        return dict(TrafficCount.objects.filter(audience=audience, kind=kind).values_list("value", "visits"))
+
+    def test_a_browser_counts_once_a_day_signed_out_and_once_signed_in(self):
+        client = browser()
+        for path in ("/leaderboard/", "/", "/play/"):
+            visit(client, path, referrer="https://www.google.com/x?q=1")
+        self.assertEqual((self.visits("visitor"), self.visits("all")), ({"LB": 1}, {"LB": 1}))
+        self.assertEqual((self.visits("visitor", "source"), self.visits("visitor", "page"), self.visits("visitor", "device")),
+                         ({"google.com": 1}, {"leaderboard": 1}, {"phone": 1}))
+        signup(client)
+        for _ in range(2):
+            visit(client)
+        self.assertEqual((self.visits("visitor"), self.visits("user"), self.visits("all")), ({"LB": 1}, {"LB": 1}, {"LB": 2}))
+
+    def test_bots_only_count_in_the_total(self):
+        crawler = browser(**{"user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1)"})
+        script = browser()  # looks like a browser, but never reports back
+        for client in (crawler, script):
+            client.get("/")
+            client.get("/no-such/")
+            client.get("/health/")
+        visit(crawler)
+        self.assertEqual((self.visits("all"), self.visits("visitor")), ({"LB": 3}, {}))
+        self.assertEqual(ActivityDay.objects.count(), 0)
+
+    def test_reports_from_elsewhere_are_ignored(self):
+        client = browser()
+        client.get("/")
+        for origin in (None, "https://evil.example", "null"):
+            self.assertEqual(report(client, origin=origin).status_code, 204)
+        report(browser())  # no browser id: it never opened a page
+        self.assertEqual((ActivityDay.objects.count(), self.visits("visitor")), (0, {}))
+        self.assertEqual(client.get("/seen/").status_code, 405)
+
+    def test_limits(self):
+        for i in range(tracking.MAX_PER_MINUTE + 5):
+            visit(browser(**{"x-forwarded-for": "9.9.9.9"}), referrer=f"https://site{i}.example/")
+        self.assertEqual(self.visits("visitor"), {"LB": tracking.MAX_PER_MINUTE})
+        sources = self.visits("visitor", "source")
+        self.assertEqual((len(sources), sources["other"]), (tracking.MAX_VALUES + 1, tracking.MAX_PER_MINUTE - tracking.MAX_VALUES))
+
+    def test_last_seen_is_saved_every_two_minutes(self):
+        client = browser()
+        visit(client)
+        row = ActivityDay.objects.get()
+        report(client, opened="")
+        self.assertEqual(ActivityDay.objects.get().last_seen, row.last_seen)
+        ActivityDay.objects.update(last_seen=row.last_seen - datetime.timedelta(minutes=3))
+        report(client, opened="")
+        self.assertGreaterEqual(ActivityDay.objects.get().last_seen, row.last_seen)
+
+    def test_members_games_are_not_saved_twice(self):
+        client = browser()
+        signup(client)
+        win(client, start_game(client, "easy"))
+        self.assertFalse(UserAction.objects.exists())
+        for _ in range(2):
+            client.post("/account/avatar/", {"starter": "1"})
+        self.assertEqual(list(UserAction.objects.values_list("action", "count")), [("avatar_saved", 2)])
+
+    def test_a_failed_save_breaks_nothing(self):
+        def broken(*args, **kwargs):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT * FROM no_such_table")
+
+        client = browser()
+        with mock.patch.object(tracking, "count_visit", broken), mock.patch.object(ActivityDay.objects, "get_or_create", broken), \
+                mock.patch.object(UserAction.objects, "create", broken), self.assertLogs("django", "ERROR") as logs:
+            self.assertEqual(client.get("/").status_code, 200)
+            self.assertEqual(report(client).status_code, 204)
+            game = start_game(client, "easy")
+            self.assertEqual(win(client, game).status_code, 200)
+        game.refresh_from_db()
+        self.assertTrue(game.game_won)
+        self.assertGreaterEqual(sum("Stats not saved" in line for line in logs.output), 4)
 
 
 # ---------- seasonal and holiday events ----------

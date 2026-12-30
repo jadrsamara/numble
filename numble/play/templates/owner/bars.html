@@ -1,0 +1,1 @@
+<div class="os-bars{% if big %} big{% endif %}">{% for b in bars %}<i data-tip="{{ b.tip }}"{% if b.n is None %} class="unknown"{% endif %}><b style="height: {{ b.height }}%"></b></i>{% endfor %}</div>

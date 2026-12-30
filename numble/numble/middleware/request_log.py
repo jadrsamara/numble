@@ -42,6 +42,9 @@ class RequestLogMiddleware:
             response.set_cookie("visitor", request.visitor, max_age=settings.SESSION_COOKIE_AGE, httponly=True,
                                 samesite="Lax", secure=settings.SESSION_COOKIE_SECURE)
 
+        if request.resolver_match and request.resolver_match.url_name in ("seen_view", "stats", "stats_map"):
+            return response  # these repeat every few seconds or minutes, and are not worth a log line
+
         full_path = redact_url(request.get_full_path())
 
         parsed_request = {

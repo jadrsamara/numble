@@ -1,0 +1,48 @@
+<script>
+(() => {
+    const names = new Intl.DisplayNames(["en"], {type: "region"});
+    const tip = document.getElementById("os-tip");
+    let world, open = [], picked;
+
+    // --- the "i" buttons, bars and day strips share one tip: hover it, or tap it on a phone ---
+    const showTip = event => {
+        const at = event.target.closest?.("[data-tip]");
+        tip.hidden = !at;
+        if (!at) return;
+        tip.textContent = at.dataset.tip;
+        const box = at.getBoundingClientRect(), own = tip.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(box.left + box.width / 2 - own.width / 2, innerWidth - own.width - 8)) + "px";
+        tip.style.top = (box.top - own.height - 8 > 8 ? box.top - own.height - 8 : box.bottom + 8) + "px";
+    };
+    for (const name of ["pointerover", "click", "focusin"]) document.addEventListener(name, showTip);
+    addEventListener("scroll", () => tip.hidden = true, {passive: true});
+
+    // --- the map ---
+    async function drawMap() {
+        if (!document.getElementById("os-map")) return;
+        world ??= fetch("{% url 'stats_map' %}").then(r => r.json());
+        const {paths, dots} = await world, map = document.getElementById("os-map");
+        if (!map) return;  // another tab was opened meanwhile
+        const visits = Object.fromEntries(map.dataset.visits.split(" ").filter(Boolean).map(v => v.split(":")));
+        const top = Math.max(1, ...Object.values(visits));
+        const look = code => `data-code="${code}"` + (visits[code] ? ` class="has" style="--strong: ${25 + 75 * Math.sqrt(visits[code] / top)}%"` : "");
+        const say = () => document.getElementById("os-map-text").textContent = picked ? `${names.of(picked)}: ${visits[picked] || 0}` : "\u00a0";
+        map.innerHTML = `<svg viewBox="20 -20 1010 440" role="img" aria-label="World map of visits">`
+            + Object.entries(paths).map(([code, d]) => `<path ${look(code)} d="${d}"/>`).join("")
+            // small countries also get a dot, bigger when someone visited; those come last, so nothing covers them
+            + Object.entries(dots).sort(([a], [b]) => !!visits[a] - !!visits[b])
+                .map(([code, [x, y]]) => `<circle ${look(code)} cx="${x}" cy="${y}" r="${visits[code] ? 6 : 2}"/>`).join("") + "</svg>";
+        map.onclick = map.onpointerover = event => { picked = event.target.dataset.code || picked; say(); };
+        say();
+    }
+
+    function ready() {
+        document.querySelectorAll("#stats [data-country]").forEach(e => e.textContent = names.of(e.dataset.country));
+        for (const id of open) document.getElementById(id)?.setAttribute("open", "");  // what was unfolded stays so
+        drawMap();
+    }
+    document.addEventListener("htmx:beforeSwap", () => open = [...document.querySelectorAll("#stats details[open]")].map(e => e.id));
+    document.addEventListener("htmx:afterSwap", ready);
+    ready();
+})();
+</script>
