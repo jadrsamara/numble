@@ -39,7 +39,7 @@
         {% include "owner/bars.html" with big=True %}
     </section>
     <section class="os-box os-wide">
-            <h3>Where are they?{% include "owner/info.html" with tip="Visits by country, bots left out. The country comes from the visitor's connection, as reported by Vercel. Tap a country to see its number." %}</h3>
+            <h3>Where are they?{% include "owner/info.html" with tip="Visits by country, bots left out. The country comes from the visitor's connection, as reported by Cloudflare. Tap a country to see its number." %}</h3>
             <div id="os-map" data-visits="{% for c in countries %}{% if c.name|length == 2 %}{{ c.name }}:{{ c.n }} {% endif %}{% endfor %}"></div>
             <p id="os-map-text">&nbsp;</p>
     </section>
@@ -54,7 +54,7 @@
     {% if tab == "bots" %}
     <div class="os-grid">
         <section class="os-box"><h3>Potential bot visits per day{% include "owner/info.html" with tip="Pages opened by something that never passed the browser check." %}</h3>{% include "owner/bars.html" with big=True %}</section>
-        <section class="os-box"><h3>From which country?{% include "owner/info.html" with tip="Potential bot visits only. The country comes from Vercel." %}</h3>{% include "owner/list.html" with rows=countries country=True id="bot-countries" %}</section>
+        <section class="os-box"><h3>From which country?{% include "owner/info.html" with tip="Potential bot visits only. The country comes from Cloudflare." %}</h3>{% include "owner/list.html" with rows=countries country=True id="bot-countries" %}</section>
         <section class="os-box"><h3>Which pages?{% include "owner/info.html" with tip="The pages potential bots opened." %}</h3>{% include "owner/list.html" with rows=pages id="bot-pages" %}</section>
     </div>
     <h2 class="os-head">{{ total }} account{{ total|pluralize }} that never did anything{% include "owner/info.html" with tip="Never made a guess, changed nothing, and were never seen in a real browser. If one comes back or plays, it moves to Users by itself." %}</h2>

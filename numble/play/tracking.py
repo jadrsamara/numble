@@ -62,8 +62,8 @@ def source(request, referrer):
 
 
 def country(request):
-    code = request.META.get("HTTP_X_VERCEL_IP_COUNTRY", "")
-    return code if re.fullmatch("[A-Z]{2}", code) else ""
+    code = custom_log_handler.visit_info(request)["country"] or ""
+    return code if re.fullmatch("[A-Z]{2}", code) and code != "XX" else ""  # XX: Cloudflare doesn't know
 
 
 def device(request):
@@ -149,8 +149,11 @@ def save_seen(request):
         "country": country(request), "device": device(request),
         **({} if member else {"source": source(request, request.POST.get("referrer", "")), "page": page})})
     played = (Game.objects.filter(user=request.user, number_of_tries__gt=0) if member else UserAction.objects.filter(who=me, action="game_started")).exists()
-    if not played and first.last_screen != page:
-        SignupSource.objects.filter(pk=first.pk).update(last_screen=page)
+    changes = {} if played or first.last_screen == page else {"last_screen": page}
+    if not first.country and country(request):
+        changes["country"] = country(request)
+    if changes:
+        SignupSource.objects.filter(pk=first.pk).update(**changes)
 
 
 # --- 3. What players do ---

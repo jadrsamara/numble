@@ -2165,6 +2165,23 @@ class TrackingTests(TestCase):
         sources = self.visits("visitor", "source")
         self.assertEqual((len(sources), sources["other"]), (tracking.MAX_VALUES + 1, tracking.MAX_PER_MINUTE - tracking.MAX_VALUES))
 
+    def test_country_and_ip_come_from_cloudflare(self):
+        """Behind Cloudflare, Vercel only sees Cloudflare's own server."""
+        for i in range(tracking.MAX_PER_MINUTE + 5):  # different people behind one Cloudflare server
+            visit(browser(**{"x-vercel-ip-country": "FR", "x-forwarded-for": "9.9.9.9", "cf-ipcountry": "PS", "cf-connecting-ip": f"1.1.1.{i}"}))
+        self.assertEqual(self.visits("visitor"), {"PS": tracking.MAX_PER_MINUTE + 5})
+        visit(browser(**{"x-vercel-ip-country": "FR", "cf-ipcountry": "XX"}))
+        self.assertEqual(self.visits("visitor")["unknown"], 1)
+
+    def test_a_missing_country_is_filled_in_later(self):
+        client = browser()
+        visit(client)
+        SignupSource.objects.update(country="")
+        report(client, opened="")
+        self.assertEqual(SignupSource.objects.get().country, "")
+        report(client)
+        self.assertEqual(SignupSource.objects.get().country, "LB")
+
     def test_last_seen_is_saved_every_two_minutes(self):
         client = browser()
         visit(client)
