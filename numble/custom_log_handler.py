@@ -68,12 +68,13 @@ def visit_info(request):
     meta, user, match = request.META, getattr(request, 'user', None), getattr(request, 'resolver_match', None)
     member = user is not None and user.is_authenticated
     return {
-        "client_ip": meta.get('HTTP_X_FORWARDED_FOR', meta.get('REMOTE_ADDR', '')).split(',')[0],
+        # Cloudflare sits in front of Vercel, so Vercel's own headers describe Cloudflare's server; they only fit previews
+        "client_ip": meta.get('HTTP_CF_CONNECTING_IP') or meta.get('HTTP_X_FORWARDED_FOR', meta.get('REMOTE_ADDR', '')).split(',')[0],
         "username": user.username if member else 'guest',
         "user_id": user.pk if member else None,  # stays the same when the username changes
         "visitor": getattr(request, 'visitor', None),  # same browser, logged in or not
         "new_visitor": getattr(request, 'new_visitor', None),
-        "country": meta.get('HTTP_X_VERCEL_IP_COUNTRY'),
+        "country": meta.get('HTTP_CF_IPCOUNTRY') or meta.get('HTTP_X_VERCEL_IP_COUNTRY'),
         "device": 'phone' if 'Mobile' in meta.get('HTTP_USER_AGENT', '') else 'computer',
         "bot": is_bot(request),
         "page": page_name(match) if match else None,
